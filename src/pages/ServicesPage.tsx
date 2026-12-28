@@ -56,7 +56,8 @@ const ENGAGEMENT_TIERS = [
 ];
 
 export const ServicesPage: React.FC = () => {
-  const { navigate, openDemoModal } = useApp();
+  const { navigate, openDemoModal, pageOverrides } = useApp();
+  const override = pageOverrides.services;
 
   const softwareServices = ALL_SERVICES.filter((s) => s.group === 'software');
   const digitalAndSupport = ALL_SERVICES.filter(
@@ -74,35 +75,36 @@ export const ServicesPage: React.FC = () => {
               Our Services
             </p>
             <h1 className="font-headline font-semibold text-3xl sm:text-display-md text-light-primary">
-              15 Technology Services Under One Roof
+              {override?.title || '15 Technology Services Under One Roof'}
             </h1>
             <p className="text-base sm:text-body-lg text-light-on-surface-variant leading-relaxed">
-              From custom web platforms and ERP/CRM engineering to digital visibility and reliable
-              online technical support, Global Infosoft builds solutions around your actual daily
-              operations.
+              {override?.subtitle ||
+                'From custom web platforms and ERP/CRM engineering to digital visibility and reliable online technical support, Global Infosoft builds solutions around your actual daily operations.'}
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <button
                 type="button"
-                onClick={() => openDemoModal()}
+                onClick={() =>
+                  override?.primaryBtnRoute ? navigate(override.primaryBtnRoute) : openDemoModal()
+                }
                 className="inline-flex items-center gap-2 px-6 py-3 bg-light-primary text-white text-sm font-semibold rounded-[4px] hover:bg-light-primary-container transition-colors"
               >
-                Request Proposal
+                {override?.primaryBtnLabel || 'Request Proposal'}
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
                 type="button"
-                onClick={() => navigate('support')}
+                onClick={() => navigate(override?.secondaryBtnRoute || 'support')}
                 className="px-6 py-3 border border-light-outline-variant text-light-primary text-sm font-semibold rounded-[4px] hover:bg-light-surface-container-low transition-colors"
               >
-                Online Tech Support
+                {override?.secondaryBtnLabel || 'Online Tech Support'}
               </button>
             </div>
           </div>
           <div className="lg:col-span-6 animate-fade-up-delay">
             <div className="group aspect-[4/3] rounded-[8px] overflow-hidden border border-light-outline-variant/70 bg-light-surface-container-low shadow-sm">
               <SafeImage
-                src={IMAGES.solutionCustomDev}
+                src={override?.heroImage || IMAGES.solutionCustomDev}
                 alt="Global Infosoft custom software development and IT services"
                 loading="eager"
                 className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"

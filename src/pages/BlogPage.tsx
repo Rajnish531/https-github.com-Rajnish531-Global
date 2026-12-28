@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, X } from 'lucide-react';
 import { BrandWatermark } from '../components/BrandWatermark';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
+import type { BlogArticle } from '../types';
+import { sanitizeHtml } from '../utils/sanitizeHtml';
 
 type TopicFilter = 'all' | 'hrm' | 'software' | 'digital' | 'support';
 
@@ -15,13 +17,16 @@ const TOPIC_TABS: { id: TopicFilter; label: string }[] = [
 ];
 
 export const BlogPage: React.FC = () => {
-  const { articles, navigate, addSubscriber } = useApp();
+  const { articles, navigate, addSubscriber, pageOverrides } = useApp();
   const [filter, setFilter] = useState<TopicFilter>('all');
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+  const [activeArticle, setActiveArticle] = useState<BlogArticle | null>(null);
 
-  const featuredArticle = articles.find((a) => a.featured) || articles[0];
-  const gridArticles = articles.filter((a) => {
+  const override = pageOverrides.blog;
+  const publishedArticles = articles.filter((a) => a.status !== 'Draft');
+  const featuredArticle = publishedArticles.find((a) => a.featured) || publishedArticles[0];
+  const gridArticles = publishedArticles.filter((a) => {
     if (filter === 'all') return a.id !== featuredArticle?.id;
     return a.topic === filter;
   });
@@ -34,6 +39,14 @@ export const BlogPage: React.FC = () => {
     setEmail('');
   };
 
+  const openArticle = (article: BlogArticle) => {
+    if (article.contentHtml && article.contentHtml.trim()) {
+      setActiveArticle(article);
+    } else {
+      navigate(article.targetRoute, article.targetAnchor);
+    }
+  };
+
   return (
     <div>
       {/* Header */}
@@ -44,11 +57,11 @@ export const BlogPage: React.FC = () => {
               Blog &amp; Insights
             </p>
             <h1 className="font-headline font-semibold text-3xl sm:text-display-md text-light-primary mb-4">
-              Practical Guides for Business Software, Payroll &amp; IT
+              {override?.title || 'Practical Guides for Business Software, Payroll & IT'}
             </h1>
             <p className="text-base sm:text-body-lg text-light-on-surface-variant leading-relaxed">
-              Clear operational advice on biometric attendance, custom ERP/CRM planning, SEO
-              foundations, and proactive online technical support.
+              {override?.subtitle ||
+                'Clear operational advice on biometric attendance, custom ERP/CRM planning, SEO foundations, and proactive online technical support.'}
             </p>
           </div>
 
@@ -102,10 +115,10 @@ export const BlogPage: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => navigate(featuredArticle.targetRoute, featuredArticle.targetAnchor)}
+                  onClick={() => openArticle(featuredArticle)}
                   className="inline-flex items-center text-sm font-bold text-light-secondary hover:text-light-primary transition-colors self-start"
                 >
-                  {featuredArticle.ctaLabel}
+                  {featuredArticle.contentHtml ? 'Read Full Article →' : featuredArticle.ctaLabel}
                 </button>
               </div>
             </article>
@@ -144,17 +157,67 @@ export const BlogPage: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => navigate(article.targetRoute, article.targetAnchor)}
+                    onClick={() => openArticle(article)}
                     className="mt-5 text-xs font-bold text-light-secondary hover:text-light-primary transition-colors self-start"
                   >
-                    {article.ctaLabel}
+                    {article.contentHtml ? 'Read Full Article →' : article.ctaLabel}
                   </button>
                 </div>
               </article>
             ))}
           </div>
+          {publishedArticles.length === 0 && (
+            <div className="bg-white border border-light-outline-variant/70 rounded-[8px] p-10 text-center text-sm text-light-on-surface-variant">
+              No published blog posts yet. Publish an article from the Admin Panel.
+            </div>
+          )}
         </div>
       </section>
+
+      {/* Rich Article Reader Modal */}
+      {activeArticle && (
+        <div
+          className="fixed inset-0 z-50 bg-light-primary/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActiveArticle(null);
+          }}
+        >
+          <article className="bg-white rounded-[10px] border border-light-outline-variant shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white/95 backdrop-blur border-b border-light-outline-variant/60 px-6 py-4 flex items-center justify-between gap-4 z-10">
+              <div className="flex items-center gap-2 text-xs">
+                <span className="px-2 py-0.5 rounded-[4px] bg-light-secondary-container text-light-on-secondary-container font-bold uppercase tracking-wider">
+                  {activeArticle.categoryLabel}
+                </span>
+                <span className="text-light-on-surface-variant">{activeArticle.date}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveArticle(null)}
+                aria-label="Close article"
+                className="p-1.5 rounded-[4px] text-light-on-surface-variant hover:text-light-primary hover:bg-light-surface-container-low cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="aspect-[16/8] bg-light-surface-container-low overflow-hidden">
+              <SafeImage src={activeArticle.image} alt={activeArticle.imageAlt} />
+            </div>
+            <div className="p-6 sm:p-8 space-y-5">
+              <h2 className="font-headline font-semibold text-2xl sm:text-3xl text-light-primary leading-tight">
+                {activeArticle.title}
+              </h2>
+              <p className="text-sm font-medium text-light-on-surface-variant leading-relaxed">
+                {activeArticle.excerpt}
+              </p>
+              <hr className="border-light-outline-variant/60" />
+              <div
+                className="text-sm text-light-on-surface leading-relaxed [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-light-primary [&_h2]:mt-5 [&_h2]:mb-2 [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:text-light-primary [&_h3]:mt-4 [&_h3]:mb-1.5 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:mb-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:mb-3 [&_blockquote]:border-l-4 [&_blockquote]:border-light-secondary [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-light-on-surface-variant [&_blockquote]:my-4 [&_a]:text-light-secondary [&_a]:underline [&_img]:rounded-[6px] [&_img]:max-w-full [&_img]:my-4"
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(activeArticle.contentHtml || '') }}
+              />
+            </div>
+          </article>
+        </div>
+      )}
 
       {/* Newsletter Strip */}
       <section className="relative overflow-hidden py-14 bg-light-primary text-white">

@@ -6,7 +6,8 @@ import { useApp } from '../context/AppContext';
 import { IMAGES } from '../data/siteData';
 
 export const AboutPage: React.FC = () => {
-  const { navigate, openDemoModal, settings } = useApp();
+  const { navigate, openDemoModal, settings, pageOverrides } = useApp();
+  const override = pageOverrides.about;
 
   return (
     <div>
@@ -18,18 +19,17 @@ export const AboutPage: React.FC = () => {
               About Us
             </p>
             <h1 className="font-headline font-semibold text-3xl sm:text-display-md text-light-primary mb-4">
-              Dependable Software Engineering for Everyday Business Growth
+              {override?.title || 'Dependable Software Engineering for Everyday Business Growth'}
             </h1>
             <p className="text-base sm:text-body-lg text-light-on-surface-variant leading-relaxed">
-              Global Infosoft partners with organizations to build practical websites, tailored
-              management systems, HRM &amp; payroll software, digital marketing workflows, and
-              responsive online technical support.
+              {override?.subtitle ||
+                'Global Infosoft partners with organizations to build practical websites, tailored management systems, HRM & payroll software, digital marketing workflows, and responsive online technical support.'}
             </p>
           </div>
 
           <div className="rounded-[8px] overflow-hidden border border-light-outline-variant/70 aspect-[21/9] bg-light-surface-container-low">
             <SafeImage
-              src={IMAGES.aboutOfficeTeam}
+              src={override?.heroImage || IMAGES.aboutOfficeTeam}
               alt="Global Infosoft software engineering and support team"
               loading="eager"
             />

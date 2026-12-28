@@ -5,9 +5,12 @@ import {
   CreditCard,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   FileText,
   Globe2,
   Headset,
+  Image as ImageIcon,
   KeyRound,
   LayoutDashboard,
   Layers,
@@ -21,12 +24,18 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
 import { AdminLogin } from '../components/AdminLogin';
 import { BrandWatermark } from '../components/BrandWatermark';
+import { MediaManagerPanel } from '../components/MediaManagerPanel';
+import { RichTextEditor } from '../components/RichTextEditor';
 import { SafeImage } from '../components/SafeImage';
+import { AiStudioPanel } from '../components/admin/AiStudioPanel';
+import { VisualPageEditorPanel } from '../components/admin/VisualPageEditorPanel';
 import { useApp } from '../context/AppContext';
 import { ALL_SERVICES, IMAGES, SOFTWARE_PRODUCTS } from '../data/siteData';
 import type {
@@ -43,9 +52,14 @@ import {
   saveAdminCredential,
   verifyAdminCredential,
 } from '../utils/adminAuth';
+import { aiGenerateSeo } from '../utils/aiClient';
+import { slugify, stripHtmlToText } from '../utils/sanitizeHtml';
 
 type AdminSection =
   | 'overview'
+  | 'editor'
+  | 'media'
+  | 'ai'
   | 'pages'
   | 'services'
   | 'products'
@@ -62,6 +76,9 @@ const SIDEBAR_ITEMS: {
   icon: React.FC<{ className?: string }>;
 }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'editor', label: 'Visual Page Editor', icon: SlidersHorizontal },
+  { id: 'media', label: 'Media & Images', icon: ImageIcon },
+  { id: 'ai', label: 'AI Content Studio', icon: Sparkles },
   { id: 'pages', label: 'All Website Pages', icon: Layers },
   { id: 'services', label: 'Services & Pricing', icon: Briefcase },
   { id: 'products', label: 'Products & HRM Suite', icon: Package },
@@ -186,8 +203,12 @@ export const AdminPage: React.FC = () => {
 
   // Edit Portfolio modal
   const [editingPortfolio, setEditingPortfolio] = useState<PortfolioItem | null>(null);
-  // Edit Article modal
+  // Edit Article modal (used for both new rich posts and editing existing ones)
   const [editingArticle, setEditingArticle] = useState<BlogArticle | null>(null);
+  const [isCreatingArticle, setIsCreatingArticle] = useState(false);
+  const [articleImagePickerOpen, setArticleImagePickerOpen] = useState(false);
+  const [articleSeoBusy, setArticleSeoBusy] = useState(false);
+  const [articleSeoMessage, setArticleSeoMessage] = useState('');
 
   const publishedCount = useMemo(() => pages.filter((p) => p.published).length, [pages]);
   const openTicketsCount = useMemo(
@@ -395,6 +416,9 @@ export const AdminPage: React.FC = () => {
         imageAlt: addTitle.trim(),
       });
     } else if (addKind === 'article') {
+      const cleanTitle = addTitle.trim();
+      const excerpt =
+        addDesc.trim() || 'Published from the Global Infosoft Admin Console content panel.';
       addBlogArticle({
         topic: addTopic,
         date: new Date().toLocaleDateString('en-GB', {
@@ -403,11 +427,15 @@ export const AdminPage: React.FC = () => {
           year: 'numeric',
         }),
         categoryLabel: addTag.trim() || addTopic.toUpperCase(),
-        title: addTitle.trim(),
-        excerpt:
-          addDesc.trim() || 'Published from the Global Infosoft Admin Console content panel.',
+        title: cleanTitle,
+        excerpt,
+        contentHtml: `<p>${excerpt}</p>`,
+        status: 'Published',
+        slug: slugify(cleanTitle),
+        metaTitle: `${cleanTitle} | Global Infosoft`,
+        metaDescription: excerpt.slice(0, 155),
         image: IMAGES.blogTechnology,
-        imageAlt: addTitle.trim(),
+        imageAlt: cleanTitle,
         ctaLabel: 'Read More →',
         targetRoute: 'blog',
       });
@@ -438,18 +466,105 @@ export const AdminPage: React.FC = () => {
     setEditingPortfolio(null);
   };
 
+  const openNewRichArticle = () => {
+    setIsCreatingArticle(true);
+    setArticleSeoMessage('');
+    setEditingArticle({
+      id: 'new',
+      topic: 'software',
+      date: new Date().toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      }),
+      categoryLabel: 'Guide',
+      title: '',
+      excerpt: '',
+      contentHtml: '',
+      status: 'Draft',
+      slug: '',
+      metaTitle: '',
+      metaDescription: '',
+      image: IMAGES.blogTechnology,
+      imageAlt: 'Global Infosoft blog article',
+      ctaLabel: 'Read More →',
+      targetRoute: 'blog',
+      featured: false,
+    });
+  };
+
+  const commitArticleSave = (article: BlogArticle, forcedStatus?: 'Published' | 'Draft') => {
+    const cleanTitle = article.title.trim();
+    if (!cleanTitle) return;
+    const status = forcedStatus ?? article.status ?? 'Published';
+    const cleanExcerpt =
+      article.excerpt.trim() || stripHtmlToText(article.contentHtml || '').slice(0, 160);
+    const cleanSlug = (article.slug || slugify(cleanTitle)).trim();
+    const payload = {
+      title: cleanTitle,
+      excerpt: cleanExcerpt,
+      contentHtml: article.contentHtml || (cleanExcerpt ? `<p>${cleanExcerpt}</p>` : ''),
+      categoryLabel: article.categoryLabel.trim() || article.topic.toUpperCase(),
+      topic: article.topic,
+      date: article.date.trim() || new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      featured: Boolean(article.featured),
+      status,
+      slug: cleanSlug,
+      metaTitle: (article.metaTitle || `${cleanTitle} | Global Infosoft`).trim(),
+      metaDescription: (article.metaDescription || cleanExcerpt.slice(0, 155)).trim(),
+      image: article.image || IMAGES.blogTechnology,
+      imageAlt: (article.imageAlt || cleanTitle).trim(),
+    };
+    if (isCreatingArticle || article.id === 'new') {
+      addBlogArticle({
+        ...payload,
+        ctaLabel: article.ctaLabel || 'Read More →',
+        targetRoute: 'blog',
+      });
+    } else {
+      updateBlogArticle(article.id, payload);
+    }
+    setEditingArticle(null);
+    setIsCreatingArticle(false);
+    setArticleSeoMessage('');
+  };
+
   const handleSaveArticleEdit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingArticle || !editingArticle.title.trim()) return;
-    updateBlogArticle(editingArticle.id, {
-      title: editingArticle.title.trim(),
-      excerpt: editingArticle.excerpt.trim(),
-      categoryLabel: editingArticle.categoryLabel.trim(),
-      topic: editingArticle.topic,
-      date: editingArticle.date.trim(),
-      featured: Boolean(editingArticle.featured),
-    });
-    setEditingArticle(null);
+    if (!editingArticle) return;
+    commitArticleSave(editingArticle);
+  };
+
+  const handleAutoGenerateArticleSeo = async () => {
+    if (!editingArticle || !editingArticle.title.trim()) {
+      setArticleSeoMessage('Enter a blog title first to generate SEO metadata.');
+      return;
+    }
+    setArticleSeoBusy(true);
+    setArticleSeoMessage('');
+    try {
+      const plain = stripHtmlToText(editingArticle.contentHtml || editingArticle.excerpt || '');
+      const res = await aiGenerateSeo(editingArticle.title, plain || editingArticle.excerpt);
+      setEditingArticle({
+        ...editingArticle,
+        metaTitle: res.metaTitle,
+        metaDescription: res.metaDescription,
+        slug: res.slug || slugify(editingArticle.title),
+      });
+      setArticleSeoMessage('SEO metadata generated with AI.');
+    } catch {
+      const fallbackDesc =
+        editingArticle.excerpt.trim() || stripHtmlToText(editingArticle.contentHtml || '').slice(0, 155);
+      setEditingArticle({
+        ...editingArticle,
+        metaTitle: `${editingArticle.title.trim()} | Global Infosoft`,
+        metaDescription: fallbackDesc.slice(0, 155),
+        slug: slugify(editingArticle.title),
+      });
+      setArticleSeoMessage('Auto-filled SEO from title & summary. Configure Gemini API key for AI suggestions.');
+    } finally {
+      setArticleSeoBusy(false);
+    }
   };
 
   const openQuickAdd = (kind: 'portfolio' | 'article' | 'ticket') => {
@@ -677,6 +792,20 @@ export const AdminPage: React.FC = () => {
         <main className="relative overflow-hidden p-4 sm:p-8 flex-1">
           <BrandWatermark variant="light" position="bottom-right" />
           <div className="relative z-10 space-y-6">
+            {/* VISUAL PAGE EDITOR & HOME SECTION CONTROL */}
+            {section === 'editor' && <VisualPageEditorPanel />}
+
+            {/* MEDIA & IMAGE MANAGER */}
+            {section === 'media' && <MediaManagerPanel />}
+
+            {/* AI CONTENT STUDIO */}
+            {section === 'ai' && (
+              <AiStudioPanel
+                onOpenMediaManager={() => selectSection('media')}
+                onOpenBlogSection={() => selectSection('content')}
+              />
+            )}
+
             {/* OVERVIEW */}
             {section === 'overview' && (
               <div className="space-y-8">
@@ -1458,10 +1587,10 @@ export const AdminPage: React.FC = () => {
                     <div className="flex items-center gap-3">
                       <button
                         type="button"
-                        onClick={() => openQuickAdd('article')}
+                        onClick={openNewRichArticle}
                         className="text-xs font-bold text-light-primary hover:text-light-secondary"
                       >
-                        + Add Post
+                        + Write Blog Post
                       </button>
                       <button
                         type="button"
@@ -1473,66 +1602,129 @@ export const AdminPage: React.FC = () => {
                     </div>
                   </div>
                   <div className="divide-y divide-light-outline-variant/40">
-                    {articles.map((art) => (
-                      <div
-                        key={art.id}
-                        className="px-6 py-3.5 text-xs flex items-start justify-between gap-3"
-                      >
-                        <div className="min-w-0">
-                          <div className="font-bold text-light-primary">
-                            {art.title}
-                            {art.featured && (
-                              <span className="ml-2 px-1.5 py-0.5 rounded-[4px] bg-light-secondary-container text-light-on-secondary-container text-[10px] font-bold">
-                                Featured
-                              </span>
-                            )}
+                    {articles.map((art) => {
+                      const isDraft = art.status === 'Draft';
+                      return (
+                        <div
+                          key={art.id}
+                          className="px-6 py-3.5 text-xs flex items-start justify-between gap-3"
+                        >
+                          <div className="flex items-start gap-3 min-w-0">
+                            <img
+                              src={art.image}
+                              alt={art.imageAlt || art.title}
+                              className="w-12 h-10 object-cover rounded-[4px] border border-light-outline-variant/50 shrink-0 bg-light-surface-container-low"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-bold text-light-primary flex flex-wrap items-center gap-1.5">
+                                <span className="truncate">{art.title}</span>
+                                <span
+                                  className={`px-1.5 py-0.5 rounded-[4px] text-[10px] font-bold border ${
+                                    isDraft
+                                      ? 'bg-warning/10 text-warning border-warning/30'
+                                      : 'bg-success/10 text-success border-success/30'
+                                  }`}
+                                >
+                                  {isDraft ? 'Draft' : 'Published'}
+                                </span>
+                                {art.featured && (
+                                  <span className="px-1.5 py-0.5 rounded-[4px] bg-light-secondary-container text-light-on-secondary-container text-[10px] font-bold">
+                                    Featured
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-light-on-surface-variant mt-0.5">
+                                {art.categoryLabel} • {art.date}
+                                {art.slug && (
+                                  <span className="ml-1.5 text-[10px] opacity-75">/{art.slug}</span>
+                                )}
+                              </div>
+                            </div>
                           </div>
-                          <div className="text-light-on-surface-variant mt-0.5">
-                            {art.categoryLabel} • {art.date}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setEditingArticle({ ...art })}
-                            aria-label={`Edit ${art.title}`}
-                            className="p-1.5 text-light-on-surface-variant hover:text-light-primary"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          {confirmDeleteId === `art:${art.id}` ? (
-                            <span className="inline-flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  deleteBlogArticle(art.id);
-                                  setConfirmDeleteId(null);
-                                }}
-                                className="px-2 py-1 bg-light-error text-white text-[10px] font-bold rounded-[4px]"
-                              >
-                                Delete
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteId(null)}
-                                className="text-[10px] font-semibold text-light-on-surface-variant"
-                              >
-                                Cancel
-                              </button>
-                            </span>
-                          ) : (
+                          <div className="flex items-center gap-1 shrink-0">
                             <button
                               type="button"
-                              onClick={() => setConfirmDeleteId(`art:${art.id}`)}
-                              aria-label={`Delete ${art.title}`}
-                              className="p-1.5 text-light-on-surface-variant hover:text-light-error"
+                              onClick={() =>
+                                updateBlogArticle(art.id, {
+                                  status: isDraft ? 'Published' : 'Draft',
+                                })
+                              }
+                              title={isDraft ? 'Publish article' : 'Move to draft'}
+                              aria-label={
+                                isDraft
+                                  ? `Publish ${art.title}`
+                                  : `Set ${art.title} to Draft`
+                              }
+                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-[4px] text-[10px] font-bold border transition-colors ${
+                                isDraft
+                                  ? 'border-success/40 text-success hover:bg-success/10'
+                                  : 'border-light-outline-variant text-light-on-surface-variant hover:text-light-primary hover:bg-light-surface-container-low'
+                              }`}
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              {isDraft ? (
+                                <>
+                                  <Eye className="w-3 h-3" />
+                                  <span>Publish</span>
+                                </>
+                              ) : (
+                                <>
+                                  <EyeOff className="w-3 h-3" />
+                                  <span>Draft</span>
+                                </>
+                              )}
                             </button>
-                          )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsCreatingArticle(false);
+                                setArticleSeoMessage('');
+                                setEditingArticle({
+                                  ...art,
+                                  status: art.status || 'Published',
+                                  contentHtml:
+                                    art.contentHtml || (art.excerpt ? `<p>${art.excerpt}</p>` : ''),
+                                  slug: art.slug || slugify(art.title),
+                                });
+                              }}
+                              aria-label={`Edit ${art.title}`}
+                              className="p-1.5 text-light-on-surface-variant hover:text-light-primary"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            {confirmDeleteId === `art:${art.id}` ? (
+                              <span className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    deleteBlogArticle(art.id);
+                                    setConfirmDeleteId(null);
+                                  }}
+                                  className="px-2 py-1 bg-light-error text-white text-[10px] font-bold rounded-[4px]"
+                                >
+                                  Delete
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="text-[10px] font-semibold text-light-on-surface-variant"
+                                >
+                                  Cancel
+                                </button>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(`art:${art.id}`)}
+                                aria-label={`Delete ${art.title}`}
+                                className="p-1.5 text-light-on-surface-variant hover:text-light-error"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -2493,41 +2685,77 @@ export const AdminPage: React.FC = () => {
         </div>
       )}
 
-      {/* Edit Blog Article Modal */}
+      {/* Rich Blog & SEO Editor Modal */}
       {editingArticle && (
         <div
-          className="fixed inset-0 z-50 bg-light-primary/65 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-light-primary/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setEditingArticle(null);
+            if (e.target === e.currentTarget) {
+              setEditingArticle(null);
+              setIsCreatingArticle(false);
+            }
           }}
         >
-          <div className="bg-white rounded-[8px] border border-light-outline-variant shadow-2xl w-full max-w-md overflow-hidden">
-            <div className="px-6 py-4 border-b border-light-outline-variant/60 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-light-primary">Edit Blog Article</h2>
+          <div className="bg-white rounded-[8px] border border-light-outline-variant shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-light-outline-variant/60 flex items-center justify-between shrink-0">
+              <div>
+                <h2 className="text-lg font-bold text-light-primary">
+                  {isCreatingArticle ? 'Write New Blog Article' : 'Edit Blog Article'}
+                </h2>
+                <p className="text-[11px] text-light-on-surface-variant">
+                  Rich text editor with media picker, draft control, and automatic SEO metadata.
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() => setEditingArticle(null)}
+                onClick={() => {
+                  setEditingArticle(null);
+                  setIsCreatingArticle(false);
+                }}
+                aria-label="Close blog editor"
                 className="text-light-on-surface-variant hover:text-light-primary"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <form onSubmit={handleSaveArticleEdit} className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-light-primary mb-1.5">
-                  Title
-                </label>
-                <input
-                  required
-                  type="text"
-                  value={editingArticle.title}
-                  onChange={(e) =>
-                    setEditingArticle({ ...editingArticle, title: e.target.value })
-                  }
-                  className="w-full rounded-[4px] text-sm bg-white"
-                />
+            <form onSubmit={handleSaveArticleEdit} className="overflow-y-auto flex-1 p-6 space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                    Article Title
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    placeholder="e.g. How Cloud HRM Automates Multi-Country Payroll"
+                    value={editingArticle.title}
+                    onChange={(e) =>
+                      setEditingArticle({ ...editingArticle, title: e.target.value })
+                    }
+                    className="w-full rounded-[4px] text-sm bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                    Visibility Status
+                  </label>
+                  <select
+                    value={editingArticle.status || 'Published'}
+                    onChange={(e) =>
+                      setEditingArticle({
+                        ...editingArticle,
+                        status: e.target.value as 'Published' | 'Draft',
+                      })
+                    }
+                    className="w-full rounded-[4px] text-xs bg-white"
+                  >
+                    <option value="Published">Published (Live)</option>
+                    <option value="Draft">Draft (Hidden)</option>
+                  </select>
+                </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-light-primary mb-1.5">
                     Topic
@@ -2561,33 +2789,153 @@ export const AdminPage: React.FC = () => {
                     className="w-full rounded-[4px] text-xs bg-white"
                   />
                 </div>
+                <div>
+                  <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                    Publish Date
+                  </label>
+                  <input
+                    type="text"
+                    value={editingArticle.date}
+                    onChange={(e) =>
+                      setEditingArticle({ ...editingArticle, date: e.target.value })
+                    }
+                    className="w-full rounded-[4px] text-xs bg-white"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-light-primary mb-1.5">
-                  Publish Date
-                </label>
-                <input
-                  type="text"
-                  value={editingArticle.date}
-                  onChange={(e) =>
-                    setEditingArticle({ ...editingArticle, date: e.target.value })
-                  }
-                  className="w-full rounded-[4px] text-xs bg-white"
+
+              {/* Cover Image Picker */}
+              <div className="p-3.5 rounded-[6px] border border-light-outline-variant/60 bg-light-surface-container-low/50 flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+                <img
+                  src={editingArticle.image || IMAGES.blogTechnology}
+                  alt={editingArticle.imageAlt || editingArticle.title || 'Blog cover'}
+                  className="w-28 h-20 object-cover rounded-[4px] border border-light-outline-variant shrink-0 bg-white"
                 />
+                <div className="flex-1 min-w-0 space-y-2 w-full">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setArticleImagePickerOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-light-outline-variant rounded-[4px] text-xs font-semibold text-light-primary hover:bg-light-surface-container-low"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      <span>Choose / Upload Cover Image</span>
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={editingArticle.imageAlt || ''}
+                    onChange={(e) =>
+                      setEditingArticle({ ...editingArticle, imageAlt: e.target.value })
+                    }
+                    placeholder="SEO Image Alt Text"
+                    className="w-full rounded-[4px] text-xs bg-white"
+                  />
+                </div>
               </div>
+
               <div>
                 <label className="block text-xs font-semibold text-light-primary mb-1.5">
-                  Excerpt
+                  Short Summary / Excerpt
                 </label>
                 <textarea
-                  rows={3}
+                  rows={2}
                   value={editingArticle.excerpt}
                   onChange={(e) =>
                     setEditingArticle({ ...editingArticle, excerpt: e.target.value })
                   }
+                  placeholder="Brief 1–2 sentence preview displayed on blog cards..."
                   className="w-full rounded-[4px] text-xs bg-white resize-none"
                 />
               </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                  Full Article Content
+                </label>
+                <RichTextEditor
+                  value={editingArticle.contentHtml || ''}
+                  onChange={(html) =>
+                    setEditingArticle({ ...editingArticle, contentHtml: html })
+                  }
+                />
+              </div>
+
+              {/* Per-Blog Auto SEO Settings */}
+              <div className="p-4 rounded-[6px] border border-light-outline-variant/60 bg-light-surface-container-low/40 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs font-bold text-light-primary">
+                      Article SEO Settings
+                    </h3>
+                    <p className="text-[11px] text-light-on-surface-variant">
+                      Set custom Meta Title, Description, and URL slug for search engines.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={articleSeoBusy}
+                    onClick={handleAutoGenerateArticleSeo}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-light-primary text-white text-[11px] font-bold rounded-[4px] hover:bg-light-primary-container disabled:opacity-60"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{articleSeoBusy ? 'Generating...' : 'Auto-Generate SEO'}</span>
+                  </button>
+                </div>
+                {articleSeoMessage && (
+                  <p className="text-[11px] text-light-secondary font-medium">
+                    {articleSeoMessage}
+                  </p>
+                )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-light-primary mb-1">
+                      Meta Title
+                    </label>
+                    <input
+                      type="text"
+                      value={editingArticle.metaTitle || ''}
+                      onChange={(e) =>
+                        setEditingArticle({ ...editingArticle, metaTitle: e.target.value })
+                      }
+                      placeholder="Auto-fills from title if empty"
+                      className="w-full rounded-[4px] text-xs bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-light-primary mb-1">
+                      URL Slug
+                    </label>
+                    <input
+                      type="text"
+                      value={editingArticle.slug || ''}
+                      onChange={(e) =>
+                        setEditingArticle({ ...editingArticle, slug: slugify(e.target.value) })
+                      }
+                      placeholder="auto-generated-from-title"
+                      className="w-full rounded-[4px] text-xs bg-white"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-light-primary mb-1">
+                    Meta Description
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={editingArticle.metaDescription || ''}
+                    onChange={(e) =>
+                      setEditingArticle({
+                        ...editingArticle,
+                        metaDescription: e.target.value,
+                      })
+                    }
+                    placeholder="Concise description shown on Google search results (max 160 chars)"
+                    className="w-full rounded-[4px] text-xs bg-white resize-none"
+                  />
+                </div>
+              </div>
+
               <label className="inline-flex items-center gap-2 text-xs font-semibold text-light-primary cursor-pointer">
                 <input
                   type="checkbox"
@@ -2598,22 +2946,72 @@ export const AdminPage: React.FC = () => {
                 />
                 Feature this article at the top of Blog
               </label>
-              <div className="flex justify-end gap-3 pt-2">
+
+              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-light-outline-variant/50">
                 <button
                   type="button"
-                  onClick={() => setEditingArticle(null)}
+                  onClick={() => {
+                    setEditingArticle(null);
+                    setIsCreatingArticle(false);
+                  }}
                   className="px-4 py-2 text-xs font-semibold text-light-on-surface-variant"
                 >
                   Cancel
                 </button>
                 <button
-                  type="submit"
-                  className="px-5 py-2 bg-light-primary text-white text-xs font-bold rounded-[4px]"
+                  type="button"
+                  onClick={() => commitArticleSave(editingArticle, 'Draft')}
+                  className="px-4 py-2 border border-light-outline-variant bg-white text-light-primary text-xs font-bold rounded-[4px] hover:bg-light-surface-container-low"
                 >
-                  Save Changes
+                  Save as Draft
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container"
+                >
+                  {editingArticle.status === 'Draft' ? 'Save Changes' : 'Publish Article'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Media Picker Modal for Blog Cover Image */}
+      {articleImagePickerOpen && editingArticle && (
+        <div
+          className="fixed inset-0 z-[60] bg-light-primary/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setArticleImagePickerOpen(false);
+          }}
+        >
+          <div className="bg-white rounded-[8px] border border-light-outline-variant shadow-2xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-light-outline-variant/60 flex items-center justify-between shrink-0">
+              <h2 className="text-base font-bold text-light-primary">
+                Select or Upload Cover Image
+              </h2>
+              <button
+                type="button"
+                onClick={() => setArticleImagePickerOpen(false)}
+                aria-label="Close media picker"
+                className="text-light-on-surface-variant hover:text-light-primary"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="overflow-y-auto p-5">
+              <MediaManagerPanel
+                compact
+                onSelect={(asset) => {
+                  setEditingArticle({
+                    ...editingArticle,
+                    image: asset.url,
+                    imageAlt: asset.alt || editingArticle.title || asset.name,
+                  });
+                  setArticleImagePickerOpen(false);
+                }}
+              />
+            </div>
           </div>
         </div>
       )}

@@ -138,8 +138,39 @@ const HRM_TAB_DATA: Record<
   },
 };
 
+const SECTION_ORDER_CLASSES = [
+  'order-1',
+  'order-2',
+  'order-3',
+  'order-4',
+  'order-5',
+  'order-6',
+  'order-7',
+  'order-8',
+  'order-9',
+  'order-10',
+];
+
 export const HomePage: React.FC = () => {
-  const { navigate, openDemoModal, settings, portfolio, articles, addEnquiry } = useApp();
+  const {
+    navigate,
+    openDemoModal,
+    settings,
+    portfolio,
+    articles,
+    addEnquiry,
+    pageOverrides,
+    homeSections,
+  } = useApp();
+  const homeOverride = pageOverrides.home;
+  const publishedArticles = articles.filter((a) => a.status !== 'Draft');
+
+  const sectionCls = (id: string, base: string): string => {
+    const idx = homeSections.findIndex((s) => s.id === id);
+    if (idx === -1) return base;
+    if (!homeSections[idx].visible) return `${base} hidden`;
+    return `${base} ${SECTION_ORDER_CLASSES[idx] || 'order-10'}`;
+  };
   const [hrmTab, setHrmTab] = useState<HrmTab>('attendance');
 
   const [enqName, setEnqName] = useState('');
@@ -184,9 +215,9 @@ export const HomePage: React.FC = () => {
   };
 
   return (
-    <div>
+    <div className="flex flex-col">
       {/* 1. MAIN BANNER */}
-      <section className="relative bg-white border-b border-light-outline-variant/50 overflow-hidden">
+      <section className={sectionCls('hero', 'relative bg-white border-b border-light-outline-variant/50 overflow-hidden')}>
         <BrandWatermark variant="light" position="right" />
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-24">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
@@ -195,28 +226,31 @@ export const HomePage: React.FC = () => {
                 Enterprise Software &amp; IT Partner
               </div>
               <h1 className="font-headline font-semibold text-[36px] leading-[42px] sm:text-[48px] sm:leading-[54px] lg:text-display-lg text-light-primary tracking-tight">
-                Technology That Helps Your Business Grow.
+                {homeOverride?.title || 'Technology That Helps Your Business Grow.'}
               </h1>
               <p className="text-base sm:text-body-lg text-light-on-surface-variant max-w-xl leading-relaxed">
-                Global Infosoft builds reliable websites, custom software, HRM &amp; payroll suites,
-                industry management systems, digital marketing campaigns, and responsive online
-                technical support for growing organizations.
+                {homeOverride?.subtitle ||
+                  'Global Infosoft builds reliable websites, custom software, HRM & payroll suites, industry management systems, digital marketing campaigns, and responsive online technical support for growing organizations.'}
               </p>
               <div className="flex flex-wrap items-center gap-3.5 pt-2">
                 <button
                   type="button"
-                  onClick={() => openDemoModal()}
+                  onClick={() =>
+                    homeOverride?.primaryBtnRoute
+                      ? navigate(homeOverride.primaryBtnRoute)
+                      : openDemoModal()
+                  }
                   className="inline-flex items-center gap-2 px-6 py-3.5 bg-light-primary text-white text-sm font-semibold rounded-[4px] hover:bg-light-primary-container transition-colors"
                 >
-                  Get Instant Contact
+                  {homeOverride?.primaryBtnLabel || 'Get Instant Contact'}
                   <ArrowRight className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate('services')}
+                  onClick={() => navigate(homeOverride?.secondaryBtnRoute || 'services')}
                   className="inline-flex items-center px-6 py-3.5 bg-white border border-light-outline-variant text-light-primary text-sm font-semibold rounded-[4px] hover:bg-light-surface-container-low transition-colors"
                 >
-                  Explore Services
+                  {homeOverride?.secondaryBtnLabel || 'Explore Services'}
                 </button>
               </div>
               <div className="pt-4 grid grid-cols-3 gap-6 border-t border-light-outline-variant/50 max-w-lg">
@@ -249,7 +283,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* 2. ABOUT GLOBAL INFOSOFT */}
-      <section className="py-16 lg:py-24 bg-light-surface">
+      <section className={sectionCls('about', 'py-16 lg:py-24 bg-light-surface')}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
             <div>
@@ -346,7 +380,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* 3. OUR SERVICES (15 TOTAL) */}
-      <section className="py-16 lg:py-24 bg-white border-y border-light-outline-variant/50">
+      <section className={sectionCls('services', 'py-16 lg:py-24 bg-white border-y border-light-outline-variant/50')}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
@@ -553,7 +587,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* 4. OUR SOFTWARE PRODUCTS (HRM + 6) */}
-      <section className="py-16 lg:py-24 bg-light-surface">
+      <section className={sectionCls('products', 'py-16 lg:py-24 bg-light-surface')}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
@@ -805,7 +839,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* 5. WHY CHOOSE GLOBAL INFOSOFT (7 PILLARS) */}
-      <section className="py-16 lg:py-24 bg-white border-y border-light-outline-variant/50">
+      <section className={sectionCls('why', 'py-16 lg:py-24 bg-white border-y border-light-outline-variant/50')}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mb-12">
             <p className="text-xs font-bold uppercase tracking-wider text-light-secondary mb-2">
@@ -851,7 +885,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* 6. INDUSTRIES WE SERVE (9 SECTORS) */}
-      <section className="py-16 lg:py-24 bg-light-surface">
+      <section className={sectionCls('industries', 'py-16 lg:py-24 bg-light-surface')}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
@@ -931,7 +965,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* 7. OUR WORKING PROCESS (DARK NAVY BAND) */}
-      <section className="relative overflow-hidden py-16 lg:py-24 bg-light-primary text-white">
+      <section className={sectionCls('process', 'relative overflow-hidden py-16 lg:py-24 bg-light-primary text-white')}>
         <BrandWatermark variant="dark" position="right" />
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mb-12">
@@ -963,7 +997,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* 8. OUR PORTFOLIO */}
-      <section className="py-16 lg:py-24 bg-white border-b border-light-outline-variant/50">
+      <section className={sectionCls('portfolio', 'py-16 lg:py-24 bg-white border-b border-light-outline-variant/50')}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
             <div>
@@ -1016,7 +1050,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* 9. CLIENT ENQUIRY SECTION */}
-      <section id="home-enquiry" className="py-16 lg:py-24 bg-light-surface">
+      <section id="home-enquiry" className={sectionCls('cta', 'py-16 lg:py-24 bg-light-surface')}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
             <div className="lg:col-span-5 space-y-6">
@@ -1225,9 +1259,9 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* 10. BLOG & ARTICLES (TOP 3) */}
-      <section className="py-16 lg:py-24 bg-white border-t border-light-outline-variant/50">
+      <section className={sectionCls('blog', 'py-16 lg:py-24 bg-white border-t border-light-outline-variant/50')}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-light-secondary mb-2">
                 Blog &amp; Insights
@@ -1247,7 +1281,7 @@ export const HomePage: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {articles.slice(0, 3).map((article) => (
+            {publishedArticles.slice(0, 3).map((article) => (
               <article
                 key={article.id}
                 className="bg-light-surface border border-light-outline-variant/70 rounded-[8px] overflow-hidden flex flex-col"

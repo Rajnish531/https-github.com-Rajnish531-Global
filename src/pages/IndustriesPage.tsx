@@ -15,7 +15,8 @@ const FILTER_TABS: { id: SectorFilter; label: string }[] = [
 ];
 
 export const IndustriesPage: React.FC = () => {
-  const { navigate, openDemoModal } = useApp();
+  const { navigate, openDemoModal, pageOverrides } = useApp();
+  const override = pageOverrides.industries;
   const [filter, setFilter] = useState<SectorFilter>('all');
 
   const filtered =
@@ -31,11 +32,11 @@ export const IndustriesPage: React.FC = () => {
               Industries We Serve
             </p>
             <h1 className="font-headline font-semibold text-3xl sm:text-display-md text-light-primary mb-4">
-              Industry-Ready Software Across 9 Core Sectors
+              {override?.title || 'Industry-Ready Software Across 9 Core Sectors'}
             </h1>
             <p className="text-base sm:text-body-lg text-light-on-surface-variant leading-relaxed">
-              Every industry handles records, schedules, billing, and attendance differently.
-              Explore how Global Infosoft adapts core software suites for your sector.
+              {override?.subtitle ||
+                'Every industry handles records, schedules, billing, and attendance differently. Explore how Global Infosoft adapts core software suites for your sector.'}
             </p>
           </div>
 

@@ -52,7 +52,8 @@ const LICENSE_PLANS = [
 ];
 
 export const ProductsPage: React.FC = () => {
-  const { navigate, openDemoModal } = useApp();
+  const { navigate, openDemoModal, pageOverrides } = useApp();
+  const override = pageOverrides.products;
 
   const photoProducts = SOFTWARE_PRODUCTS.slice(0, 3);
   const compactProducts = SOFTWARE_PRODUCTS.slice(3);
@@ -67,20 +68,20 @@ export const ProductsPage: React.FC = () => {
               Our Software Products
             </p>
             <h1 className="font-headline font-semibold text-3xl sm:text-display-md text-light-primary mb-4">
-              7 Practical Business Software Products
+              {override?.title || '7 Practical Business Software Products'}
             </h1>
             <p className="text-base sm:text-body-lg text-light-on-surface-variant leading-relaxed">
-              Proven, easy-to-learn software suites built to streamline HR &amp; payroll, schools,
-              hotels, warehouses, parking facilities, travel agencies, and restaurants.
+              {override?.subtitle ||
+                'Proven, easy-to-learn software suites built to streamline HR & payroll, schools, hotels, warehouses, parking facilities, travel agencies, and restaurants.'}
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={() => navigate('payments')}
+              onClick={() => navigate(override?.primaryBtnRoute || 'payments')}
               className="px-5 py-3 border border-light-outline-variant text-light-primary text-sm font-semibold rounded-[4px] hover:bg-light-surface-container-low transition-colors"
             >
-              Pay License Invoice
+              {override?.primaryBtnLabel || 'Pay License Invoice'}
             </button>
           </div>
         </div>

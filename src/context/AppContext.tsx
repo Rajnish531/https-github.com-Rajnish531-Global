@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { DEFAULT_HOME_SECTIONS, INITIAL_MEDIA_LIBRARY } from '../data/cmsDefaults';
 import {
   DEFAULT_SEO,
   DEFAULT_SETTINGS,
@@ -11,6 +12,10 @@ import {
 import type {
   BlogArticle,
   EnquiryItem,
+  HomeSectionConfig,
+  HomeSectionId,
+  MediaAsset,
+  PageContentOverride,
   PageRoute,
   PageVisibilityItem,
   PaymentRecord,
@@ -32,6 +37,9 @@ interface PersistedState {
   pages: PageVisibilityItem[];
   payments: PaymentRecord[];
   subscribers: string[];
+  pageOverrides: Partial<Record<PageRoute, PageContentOverride>>;
+  homeSections: HomeSectionConfig[];
+  mediaLibrary: MediaAsset[];
 }
 
 function loadInitialState(): PersistedState {
@@ -49,6 +57,15 @@ function loadInitialState(): PersistedState {
         pages: parsed.pages ?? INITIAL_PAGES,
         payments: parsed.payments ?? [],
         subscribers: parsed.subscribers ?? [],
+        pageOverrides: parsed.pageOverrides ?? {},
+        homeSections:
+          parsed.homeSections && parsed.homeSections.length === DEFAULT_HOME_SECTIONS.length
+            ? parsed.homeSections
+            : DEFAULT_HOME_SECTIONS,
+        mediaLibrary:
+          parsed.mediaLibrary && parsed.mediaLibrary.length > 0
+            ? parsed.mediaLibrary
+            : INITIAL_MEDIA_LIBRARY,
       };
     }
   } catch {
@@ -64,6 +81,9 @@ function loadInitialState(): PersistedState {
     pages: INITIAL_PAGES,
     payments: [],
     subscribers: [],
+    pageOverrides: {},
+    homeSections: DEFAULT_HOME_SECTIONS,
+    mediaLibrary: INITIAL_MEDIA_LIBRARY,
   };
 }
 
@@ -140,6 +160,20 @@ interface AppContextValue {
   subscribers: string[];
   addSubscriber: (email: string) => void;
   removeSubscriber: (email: string) => void;
+  // Visual Page Overrides
+  pageOverrides: Partial<Record<PageRoute, PageContentOverride>>;
+  updatePageOverride: (routeId: PageRoute, patch: PageContentOverride) => void;
+  resetPageOverride: (routeId: PageRoute) => void;
+  // Dynamic Home Sections
+  homeSections: HomeSectionConfig[];
+  toggleHomeSection: (id: HomeSectionId) => void;
+  moveHomeSection: (id: HomeSectionId, direction: 'up' | 'down') => void;
+  resetHomeSections: () => void;
+  // Media Library
+  mediaLibrary: MediaAsset[];
+  addMediaAsset: (asset: Omit<MediaAsset, 'id' | 'uploadedAt'>) => MediaAsset;
+  updateMediaAsset: (id: string, patch: Partial<MediaAsset>) => void;
+  deleteMediaAsset: (id: string) => void;
   // Data reset
   resetDemoData: () => void;
 }
@@ -375,6 +409,72 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   }, []);
 
+  const updatePageOverride = useCallback((routeId: PageRoute, patch: PageContentOverride) => {
+    setState((prev) => ({
+      ...prev,
+      pageOverrides: {
+        ...prev.pageOverrides,
+        [routeId]: { ...prev.pageOverrides[routeId], ...patch },
+      },
+    }));
+  }, []);
+
+  const resetPageOverride = useCallback((routeId: PageRoute) => {
+    setState((prev) => {
+      const next = { ...prev.pageOverrides };
+      delete next[routeId];
+      return { ...prev, pageOverrides: next };
+    });
+  }, []);
+
+  const toggleHomeSection = useCallback((id: HomeSectionId) => {
+    setState((prev) => ({
+      ...prev,
+      homeSections: prev.homeSections.map((s) => (s.id === id ? { ...s, visible: !s.visible } : s)),
+    }));
+  }, []);
+
+  const moveHomeSection = useCallback((id: HomeSectionId, direction: 'up' | 'down') => {
+    setState((prev) => {
+      const idx = prev.homeSections.findIndex((s) => s.id === id);
+      if (idx === -1) return prev;
+      const target = direction === 'up' ? idx - 1 : idx + 1;
+      if (target < 0 || target >= prev.homeSections.length) return prev;
+      const copy = [...prev.homeSections];
+      const [moved] = copy.splice(idx, 1);
+      copy.splice(target, 0, moved);
+      return { ...prev, homeSections: copy };
+    });
+  }, []);
+
+  const resetHomeSections = useCallback(() => {
+    setState((prev) => ({ ...prev, homeSections: DEFAULT_HOME_SECTIONS }));
+  }, []);
+
+  const addMediaAsset = useCallback((asset: Omit<MediaAsset, 'id' | 'uploadedAt'>): MediaAsset => {
+    const item: MediaAsset = {
+      ...asset,
+      id: `media-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      uploadedAt: new Date().toISOString().slice(0, 10),
+    };
+    setState((prev) => ({ ...prev, mediaLibrary: [item, ...prev.mediaLibrary] }));
+    return item;
+  }, []);
+
+  const updateMediaAsset = useCallback((id: string, patch: Partial<MediaAsset>) => {
+    setState((prev) => ({
+      ...prev,
+      mediaLibrary: prev.mediaLibrary.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+    }));
+  }, []);
+
+  const deleteMediaAsset = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      mediaLibrary: prev.mediaLibrary.filter((m) => m.id !== id),
+    }));
+  }, []);
+
   const resetDemoData = useCallback(() => {
     setState({
       settings: DEFAULT_SETTINGS,
@@ -386,6 +486,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       pages: INITIAL_PAGES,
       payments: [],
       subscribers: [],
+      pageOverrides: {},
+      homeSections: DEFAULT_HOME_SECTIONS,
+      mediaLibrary: INITIAL_MEDIA_LIBRARY,
     });
   }, []);
 
@@ -431,6 +534,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         subscribers: state.subscribers,
         addSubscriber,
         removeSubscriber,
+        pageOverrides: state.pageOverrides,
+        updatePageOverride,
+        resetPageOverride,
+        homeSections: state.homeSections,
+        toggleHomeSection,
+        moveHomeSection,
+        resetHomeSections,
+        mediaLibrary: state.mediaLibrary,
+        addMediaAsset,
+        updateMediaAsset,
+        deleteMediaAsset,
         resetDemoData,
       }}
     >

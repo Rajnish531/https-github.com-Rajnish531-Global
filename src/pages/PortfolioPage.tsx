@@ -15,7 +15,8 @@ const PORTFOLIO_TABS: { id: CategoryFilter; label: string }[] = [
 ];
 
 export const PortfolioPage: React.FC = () => {
-  const { portfolio, openDemoModal, navigate } = useApp();
+  const { portfolio, openDemoModal, navigate, pageOverrides } = useApp();
+  const override = pageOverrides.portfolio;
   const [filter, setFilter] = useState<CategoryFilter>('all');
 
   const filtered =
@@ -31,12 +32,11 @@ export const PortfolioPage: React.FC = () => {
               Portfolio
             </p>
             <h1 className="font-headline font-semibold text-3xl sm:text-display-md text-light-primary mb-4">
-              Selected Project Categories &amp; Case Study Slots
+              {override?.title || 'Selected Project Categories & Case Study Slots'}
             </h1>
             <p className="text-base sm:text-body-lg text-light-on-surface-variant leading-relaxed">
-              Placeholder slots structured across websites, ecommerce, custom software, ERP/CRM,
-              mobile apps, and business suite rollouts. New entries added in the Admin Panel appear
-              here immediately.
+              {override?.subtitle ||
+                'Placeholder slots structured across websites, ecommerce, custom software, ERP/CRM, mobile apps, and business suite rollouts. New entries added in the Admin Panel appear here immediately.'}
             </p>
           </div>
 

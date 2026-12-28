@@ -57,6 +57,11 @@ export interface BlogArticle {
   categoryLabel: string;
   title: string;
   excerpt: string;
+  contentHtml?: string;
+  status?: 'Published' | 'Draft';
+  slug?: string;
+  metaTitle?: string;
+  metaDescription?: string;
   image: string;
   imageAlt: string;
   ctaLabel: string;
@@ -103,4 +108,46 @@ export interface SeoSettings {
   keywords: string;
   targetCountries: string[];
   twitterHandle: string;
+}
+
+export interface MediaAsset {
+  id: string;
+  name: string;
+  url: string;
+  alt: string;
+  category: 'brand' | 'service' | 'industry' | 'hero' | 'uploaded';
+  mimeType: string;
+  uploadedAt: string;
+  isBuiltIn?: boolean;
+}
+
+export interface PageContentOverride {
+  title?: string;
+  subtitle?: string;
+  primaryBtnLabel?: string;
+  primaryBtnRoute?: PageRoute;
+  secondaryBtnLabel?: string;
+  secondaryBtnRoute?: PageRoute;
+  heroImage?: string;
+  slug?: string;
+  metaTitle?: string;
+  metaDescription?: string;
+}
+
+export type HomeSectionId =
+  | 'hero'
+  | 'about'
+  | 'services'
+  | 'products'
+  | 'why'
+  | 'industries'
+  | 'process'
+  | 'portfolio'
+  | 'cta'
+  | 'blog';
+
+export interface HomeSectionConfig {
+  id: HomeSectionId;
+  label: string;
+  visible: boolean;
 }

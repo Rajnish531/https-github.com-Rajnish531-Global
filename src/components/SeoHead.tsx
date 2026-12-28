@@ -23,12 +23,16 @@ function setCanonical(href: string): void {
 }
 
 export const SeoHead: React.FC = () => {
-  const { route, seo } = useApp();
+  const { route, seo, pageOverrides } = useApp();
 
   useEffect(() => {
     const pageMeta = PAGE_SEO_MAP[route];
-    const title = route === 'home' ? seo.siteTitle : pageMeta.title;
-    const description = route === 'home' ? seo.siteDescription : pageMeta.description;
+    const override = pageOverrides[route];
+    const title =
+      override?.metaTitle?.trim() || (route === 'home' ? seo.siteTitle : pageMeta.title);
+    const description =
+      override?.metaDescription?.trim() ||
+      (route === 'home' ? seo.siteDescription : pageMeta.description);
     const robots = route === 'admin' ? 'noindex, nofollow' : 'index, follow, max-image-preview:large';
 
     document.title = title;
@@ -46,10 +50,11 @@ export const SeoHead: React.FC = () => {
     }
 
     const baseUrl = window.location.origin + window.location.pathname;
-    const canonicalUrl = route === 'home' ? baseUrl : `${baseUrl}#/${route}`;
+    const routeSlug = override?.slug?.trim() || route;
+    const canonicalUrl = route === 'home' ? baseUrl : `${baseUrl}#/${routeSlug}`;
     setMeta('property', 'og:url', canonicalUrl);
     setCanonical(canonicalUrl);
-  }, [route, seo]);
+  }, [route, seo, pageOverrides]);
 
   return null;
 };

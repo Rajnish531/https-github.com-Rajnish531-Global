@@ -13,7 +13,8 @@ import { SELECTABLE_SERVICES } from '../data/siteData';
 import type { ContactChannel } from '../types';
 
 export const ContactPage: React.FC = () => {
-  const { settings, addEnquiry } = useApp();
+  const { settings, addEnquiry, pageOverrides } = useApp();
+  const override = pageOverrides.contact;
 
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
@@ -52,11 +53,11 @@ export const ContactPage: React.FC = () => {
             Contact Us
           </p>
           <h1 className="font-headline font-semibold text-3xl sm:text-display-md text-light-primary mb-4">
-            Speak With Our Software &amp; Technical Team
+            {override?.title || 'Speak With Our Software & Technical Team'}
           </h1>
           <p className="text-base sm:text-body-lg text-light-on-surface-variant leading-relaxed">
-            Reach out via Email, WhatsApp, or an Online Video Call — or send your requirement below
-            and we will respond promptly.
+            {override?.subtitle ||
+              'Reach out via Email, WhatsApp, or an Online Video Call — or send your requirement below and we will respond promptly.'}
           </p>
         </div>
       </section>
