@@ -1,0 +1,446 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import {
+  DEFAULT_SEO,
+  DEFAULT_SETTINGS,
+  INITIAL_BLOG_ARTICLES,
+  INITIAL_ENQUIRIES,
+  INITIAL_PAGES,
+  INITIAL_PORTFOLIO,
+  INITIAL_TICKETS,
+} from '../data/siteData';
+import type {
+  BlogArticle,
+  EnquiryItem,
+  PageRoute,
+  PageVisibilityItem,
+  PaymentRecord,
+  PortfolioItem,
+  SeoSettings,
+  SiteSettings,
+  SupportTicket,
+} from '../types';
+
+const STORAGE_KEY = 'global_infosoft_state_v2';
+
+interface PersistedState {
+  settings: SiteSettings;
+  seo: SeoSettings;
+  enquiries: EnquiryItem[];
+  tickets: SupportTicket[];
+  portfolio: PortfolioItem[];
+  articles: BlogArticle[];
+  pages: PageVisibilityItem[];
+  payments: PaymentRecord[];
+  subscribers: string[];
+}
+
+function loadInitialState(): PersistedState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<PersistedState>;
+      return {
+        settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
+        seo: { ...DEFAULT_SEO, ...parsed.seo },
+        enquiries: parsed.enquiries ?? INITIAL_ENQUIRIES,
+        tickets: parsed.tickets ?? INITIAL_TICKETS,
+        portfolio: parsed.portfolio ?? INITIAL_PORTFOLIO,
+        articles: parsed.articles ?? INITIAL_BLOG_ARTICLES,
+        pages: parsed.pages ?? INITIAL_PAGES,
+        payments: parsed.payments ?? [],
+        subscribers: parsed.subscribers ?? [],
+      };
+    }
+  } catch {
+    // Fallback to initial defaults if storage is unavailable
+  }
+  return {
+    settings: DEFAULT_SETTINGS,
+    seo: DEFAULT_SEO,
+    enquiries: INITIAL_ENQUIRIES,
+    tickets: INITIAL_TICKETS,
+    portfolio: INITIAL_PORTFOLIO,
+    articles: INITIAL_BLOG_ARTICLES,
+    pages: INITIAL_PAGES,
+    payments: [],
+    subscribers: [],
+  };
+}
+
+const VALID_ROUTES: PageRoute[] = [
+  'home',
+  'about',
+  'services',
+  'products',
+  'industries',
+  'portfolio',
+  'blog',
+  'contact',
+  'support',
+  'payments',
+  'admin',
+];
+
+function parseHash(): { route: PageRoute; anchor?: string } {
+  const hash = window.location.hash.replace(/^#\/?/, '');
+  if (!hash) return { route: 'home' };
+  const [routePart, anchor] = hash.split('?');
+  const [cleanRoute, hashAnchor] = routePart.split('#');
+  const route = VALID_ROUTES.includes(cleanRoute as PageRoute)
+    ? (cleanRoute as PageRoute)
+    : 'home';
+  return { route, anchor: hashAnchor || anchor };
+}
+
+interface AppContextValue {
+  route: PageRoute;
+  navigate: (route: PageRoute, anchor?: string) => void;
+  demoModalOpen: boolean;
+  demoModalDefaultInterest: string;
+  openDemoModal: (defaultInterest?: string) => void;
+  closeDemoModal: () => void;
+  // In-memory admin session (never persisted in localStorage)
+  isAdminAuthenticated: boolean;
+  adminEmail: string | null;
+  setAdminSession: (email: string) => void;
+  logoutAdmin: () => void;
+  // Settings & SEO
+  settings: SiteSettings;
+  updateSettings: (next: SiteSettings) => void;
+  seo: SeoSettings;
+  updateSeo: (next: SeoSettings) => void;
+  // Enquiries CRUD
+  enquiries: EnquiryItem[];
+  addEnquiry: (entry: Omit<EnquiryItem, 'id' | 'status' | 'createdAt'>) => void;
+  updateEnquiryStatus: (id: string, status: EnquiryItem['status']) => void;
+  deleteEnquiry: (id: string) => void;
+  // Support tickets CRUD
+  tickets: SupportTicket[];
+  addTicket: (entry: Omit<SupportTicket, 'id' | 'status' | 'createdAt'>) => SupportTicket;
+  resolveTicket: (id: string) => void;
+  reopenTicket: (id: string) => void;
+  deleteTicket: (id: string) => void;
+  // Portfolio CRUD
+  portfolio: PortfolioItem[];
+  addPortfolioItem: (item: Omit<PortfolioItem, 'id'>) => void;
+  updatePortfolioItem: (id: string, patch: Partial<PortfolioItem>) => void;
+  deletePortfolioItem: (id: string) => void;
+  // Blog CRUD
+  articles: BlogArticle[];
+  addBlogArticle: (item: Omit<BlogArticle, 'id'>) => void;
+  updateBlogArticle: (id: string, patch: Partial<BlogArticle>) => void;
+  deleteBlogArticle: (id: string) => void;
+  // Pages visibility
+  pages: PageVisibilityItem[];
+  togglePagePublished: (id: PageRoute) => void;
+  // Payments & subscribers
+  payments: PaymentRecord[];
+  addPaymentRecord: (item: Omit<PaymentRecord, 'id' | 'createdAt'>) => PaymentRecord;
+  deletePaymentRecord: (id: string) => void;
+  subscribers: string[];
+  addSubscriber: (email: string) => void;
+  removeSubscriber: (email: string) => void;
+  // Data reset
+  resetDemoData: () => void;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [route, setRoute] = useState<PageRoute>(() => parseHash().route);
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
+  const [demoModalDefaultInterest, setDemoModalDefaultInterest] = useState(
+    'HRM & Payroll Management Software'
+  );
+  const [state, setState] = useState<PersistedState>(loadInitialState);
+  const [adminEmail, setAdminEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [state]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const { route: nextRoute, anchor } = parseHash();
+      setRoute(nextRoute);
+      if (anchor) {
+        setTimeout(() => {
+          document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth' });
+        }, 60);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const navigate = useCallback((nextRoute: PageRoute, anchor?: string) => {
+    setRoute(nextRoute);
+    const targetHash =
+      nextRoute === 'home'
+        ? anchor
+          ? `#home#${anchor}`
+          : '#/'
+        : anchor
+          ? `#/${nextRoute}#${anchor}`
+          : `#/${nextRoute}`;
+    window.history.pushState(null, '', targetHash);
+
+    if (anchor) {
+      setTimeout(() => {
+        const el = document.getElementById(anchor);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }, 60);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  const openDemoModal = useCallback((defaultInterest?: string) => {
+    if (defaultInterest) setDemoModalDefaultInterest(defaultInterest);
+    setDemoModalOpen(true);
+  }, []);
+
+  const closeDemoModal = useCallback(() => {
+    setDemoModalOpen(false);
+  }, []);
+
+  const setAdminSession = useCallback((email: string) => {
+    setAdminEmail(email.trim().toLowerCase());
+  }, []);
+
+  const logoutAdmin = useCallback(() => {
+    setAdminEmail(null);
+  }, []);
+
+  const updateSettings = useCallback((next: SiteSettings) => {
+    setState((prev) => ({ ...prev, settings: next }));
+  }, []);
+
+  const updateSeo = useCallback((next: SeoSettings) => {
+    setState((prev) => ({ ...prev, seo: next }));
+  }, []);
+
+  const addEnquiry = useCallback((entry: Omit<EnquiryItem, 'id' | 'status' | 'createdAt'>) => {
+    const newItem: EnquiryItem = {
+      ...entry,
+      id: `enq-${Date.now()}`,
+      status: 'New',
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    setState((prev) => ({ ...prev, enquiries: [newItem, ...prev.enquiries] }));
+  }, []);
+
+  const updateEnquiryStatus = useCallback((id: string, status: EnquiryItem['status']) => {
+    setState((prev) => ({
+      ...prev,
+      enquiries: prev.enquiries.map((e) => (e.id === id ? { ...e, status } : e)),
+    }));
+  }, []);
+
+  const deleteEnquiry = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      enquiries: prev.enquiries.filter((e) => e.id !== id),
+    }));
+  }, []);
+
+  const addTicket = useCallback(
+    (entry: Omit<SupportTicket, 'id' | 'status' | 'createdAt'>): SupportTicket => {
+      const nextNum = 101 + state.tickets.length;
+      const newTicket: SupportTicket = {
+        ...entry,
+        id: `#SUP-${nextNum}`,
+        status: 'Open',
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+      setState((prev) => ({ ...prev, tickets: [newTicket, ...prev.tickets] }));
+      return newTicket;
+    },
+    [state.tickets.length]
+  );
+
+  const resolveTicket = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      tickets: prev.tickets.map((t) => (t.id === id ? { ...t, status: 'Resolved' } : t)),
+    }));
+  }, []);
+
+  const reopenTicket = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      tickets: prev.tickets.map((t) => (t.id === id ? { ...t, status: 'Open' } : t)),
+    }));
+  }, []);
+
+  const deleteTicket = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      tickets: prev.tickets.filter((t) => t.id !== id),
+    }));
+  }, []);
+
+  const addPortfolioItem = useCallback((item: Omit<PortfolioItem, 'id'>) => {
+    setState((prev) => ({
+      ...prev,
+      portfolio: [{ ...item, id: `pf-${Date.now()}` }, ...prev.portfolio],
+    }));
+  }, []);
+
+  const updatePortfolioItem = useCallback((id: string, patch: Partial<PortfolioItem>) => {
+    setState((prev) => ({
+      ...prev,
+      portfolio: prev.portfolio.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+    }));
+  }, []);
+
+  const deletePortfolioItem = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      portfolio: prev.portfolio.filter((p) => p.id !== id),
+    }));
+  }, []);
+
+  const addBlogArticle = useCallback((item: Omit<BlogArticle, 'id'>) => {
+    setState((prev) => ({
+      ...prev,
+      articles: [{ ...item, id: `blog-${Date.now()}` }, ...prev.articles],
+    }));
+  }, []);
+
+  const updateBlogArticle = useCallback((id: string, patch: Partial<BlogArticle>) => {
+    setState((prev) => ({
+      ...prev,
+      articles: prev.articles.map((a) => (a.id === id ? { ...a, ...patch } : a)),
+    }));
+  }, []);
+
+  const deleteBlogArticle = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      articles: prev.articles.filter((a) => a.id !== id),
+    }));
+  }, []);
+
+  const togglePagePublished = useCallback((id: PageRoute) => {
+    setState((prev) => ({
+      ...prev,
+      pages: prev.pages.map((p) => (p.id === id ? { ...p, published: !p.published } : p)),
+    }));
+  }, []);
+
+  const addPaymentRecord = useCallback(
+    (item: Omit<PaymentRecord, 'id' | 'createdAt'>): PaymentRecord => {
+      const refNum = 8410 + state.payments.length;
+      const rec: PaymentRecord = {
+        ...item,
+        id: `TXN-2026-${refNum}`,
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+      setState((prev) => ({ ...prev, payments: [rec, ...prev.payments] }));
+      return rec;
+    },
+    [state.payments.length]
+  );
+
+  const deletePaymentRecord = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      payments: prev.payments.filter((p) => p.id !== id),
+    }));
+  }, []);
+
+  const addSubscriber = useCallback((email: string) => {
+    const clean = email.trim().toLowerCase();
+    if (!clean) return;
+    setState((prev) =>
+      prev.subscribers.includes(clean)
+        ? prev
+        : { ...prev, subscribers: [clean, ...prev.subscribers] }
+    );
+  }, []);
+
+  const removeSubscriber = useCallback((email: string) => {
+    setState((prev) => ({
+      ...prev,
+      subscribers: prev.subscribers.filter((s) => s !== email),
+    }));
+  }, []);
+
+  const resetDemoData = useCallback(() => {
+    setState({
+      settings: DEFAULT_SETTINGS,
+      seo: DEFAULT_SEO,
+      enquiries: INITIAL_ENQUIRIES,
+      tickets: INITIAL_TICKETS,
+      portfolio: INITIAL_PORTFOLIO,
+      articles: INITIAL_BLOG_ARTICLES,
+      pages: INITIAL_PAGES,
+      payments: [],
+      subscribers: [],
+    });
+  }, []);
+
+  return (
+    <AppContext.Provider
+      value={{
+        route,
+        navigate,
+        demoModalOpen,
+        demoModalDefaultInterest,
+        openDemoModal,
+        closeDemoModal,
+        isAdminAuthenticated: adminEmail !== null,
+        adminEmail,
+        setAdminSession,
+        logoutAdmin,
+        settings: state.settings,
+        updateSettings,
+        seo: state.seo,
+        updateSeo,
+        enquiries: state.enquiries,
+        addEnquiry,
+        updateEnquiryStatus,
+        deleteEnquiry,
+        tickets: state.tickets,
+        addTicket,
+        resolveTicket,
+        reopenTicket,
+        deleteTicket,
+        portfolio: state.portfolio,
+        addPortfolioItem,
+        updatePortfolioItem,
+        deletePortfolioItem,
+        articles: state.articles,
+        addBlogArticle,
+        updateBlogArticle,
+        deleteBlogArticle,
+        pages: state.pages,
+        togglePagePublished,
+        payments: state.payments,
+        addPaymentRecord,
+        deletePaymentRecord,
+        subscribers: state.subscribers,
+        addSubscriber,
+        removeSubscriber,
+        resetDemoData,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+};
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used within AppProvider');
+  return ctx;
+}

@@ -1,0 +1,423 @@
+<!DOCTYPE html><html lang="en" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contact Us — Global Infosoft</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="7f0c3351d8849c82===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#001026',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0B2545',
+        'light-on-primary-container': '#D5E3FF',
+        'light-secondary': '#006781',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DEF4FF',
+        'light-on-secondary-container': '#004D62',
+        'light-tertiary': '#1D0B00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#3C1D00',
+        'light-on-tertiary-container': '#B38259',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9FC',
+        'light-on-background': '#1B1B1E',
+        'light-surface': '#FAF9FC',
+        'light-surface-dim': '#DBD9DD',
+        'light-surface-bright': '#FAF9FC',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F3F6',
+        'light-surface-container': '#EFEDF0',
+        'light-surface-container-high': '#E9E7EB',
+        'light-surface-container-highest': '#E3E2E5',
+        'light-on-surface': '#1B1B1E',
+        'light-surface-variant': '#E0E2EB',
+        'light-on-surface-variant': '#44474E',
+        'light-outline': '#74777F',
+        'light-outline-variant': '#C4C6CF',
+        'light-inverse-surface': '#303033',
+        'light-inverse-on-surface': '#F2F0F3',
+        'light-inverse-primary': '#B1C7F0',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#B1C7F0',
+        'dark-on-primary': '#193151',
+        'dark-primary-container': '#0B2545',
+        'dark-on-primary-container': '#D5E3FF',
+        'dark-secondary': '#81D1F0',
+        'dark-on-secondary': '#003544',
+        'dark-secondary-container': '#006F8A',
+        'dark-on-secondary-container': '#BEEBFF',
+        'dark-tertiary': '#F3BB8E',
+        'dark-on-tertiary': '#4A2807',
+        'dark-tertiary-container': '#3C1D00',
+        'dark-on-tertiary-container': '#B38259',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121316',
+        'dark-on-background': '#E3E2E5',
+        'dark-surface': '#121316',
+        'dark-surface-dim': '#121316',
+        'dark-surface-bright': '#38393C',
+        'dark-surface-container-lowest': '#0D0E11',
+        'dark-surface-container-low': '#1B1B1E',
+        'dark-surface-container': '#1F2022',
+        'dark-surface-container-high': '#292A2C',
+        'dark-surface-container-highest': '#343537',
+        'dark-on-surface': '#E3E2E5',
+        'dark-surface-variant': '#44474E',
+        'dark-on-surface-variant': '#C4C6CF',
+        'dark-outline': '#8E9098',
+        'dark-outline-variant': '#44474E',
+        'dark-inverse-surface': '#E3E2E5',
+        'dark-inverse-on-surface': '#303033',
+        'dark-inverse-primary': '#495F82',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'section-lg': '96px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Jost"', 'sans-serif'],
+        'headline': ['"Jost"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '62px', letterSpacing: '-1.2px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '600' }],
+        'display-md': ['42px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '600' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased selection:bg-light-secondary-container selection:text-light-on-secondary-container">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Sticky Corporate Header -->
+    <header class="sticky top-0 z-50 bg-light-surface-container-lowest border-b border-light-outline-variant">
+      <div class="max-w-[1280px] mx-auto px-gutter-lg md:px-gutter-xl h-20 flex items-center justify-between gap-gutter-md">
+        <a href="../home/Home.html" class="flex items-center gap-gutter-sm shrink-0">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCLRvWZlSY7yrMC-4nKGP4GZUbILXhU637QaVq8XgGGQuezDlJz6aaxD_j2O_8bMwTYxwb1RHChihI9LuB4jqkvLbJzDxR4Jk2T44hlxu_zSWMb4_epGkkOMGSY5FjPypIieKMtif05aUemPEZ4sqUfhUJ2F2d6ikQKdP9kV5mALjXV2mVRwQdpMZwGAy1107fh6irKVqzB-V0SZVzYn6CcFp9uAb3uTYXTt8vVT1KH2OYZYbEG43K1e44" alt="Global Infosoft logo" class="w-9 h-9 object-contain shrink-0" data-stitch-original-src="0967f231142e2284===../../uploads/file-8e337c.png">
+          <div class="flex flex-col">
+            <span class="font-headline text-title-lg text-light-primary leading-none" data-design-text-token="title-lg">Global Infosoft</span>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Software &amp; IT Solutions</span>
+          </div>
+        </a>
+
+        <nav aria-label="Primary Navigation" class="hidden xl:flex items-center gap-gutter-lg">
+          <a href="../home/Home.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-lg">Home</a>
+          <a href="../about-us/AboutUs.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-lg">About Us</a>
+          <a href="../services/Services.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-lg">Services</a>
+          <a href="../products/Products.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-lg">Products</a>
+          <a href="../industries/Industries.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-lg">Industries</a>
+          <a href="../portfolio/Portfolio.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-lg">Portfolio</a>
+          <a href="../blog/Blog.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-lg">Blog</a>
+          <a href="#top" aria-current="page" class="font-label text-label-lg text-light-primary hover:text-light-secondary" data-design-text-token="label-lg">Contact</a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-md">
+          <a href="#contact-form" class="hidden sm:inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container">
+            <span data-design-text-token="label-lg">Send Enquiry</span>
+          </a>
+          <button type="button" aria-label="Toggle navigation menu" onclick="toggleMobileMenu()" class="xl:hidden inline-flex items-center justify-center w-10 h-10 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
+          </button>
+        </div>
+      </div>
+      <div id="mobile-menu" hidden class="xl:hidden border-t border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg py-gutter-lg">
+        <nav class="flex flex-col gap-gutter-sm">
+          <a href="../home/Home.html" class="font-label text-label-lg text-light-on-surface-variant py-gutter-xs">Home</a>
+          <a href="../about-us/AboutUs.html" class="font-label text-label-lg text-light-on-surface-variant py-gutter-xs">About Us</a>
+          <a href="../services/Services.html" class="font-label text-label-lg text-light-on-surface-variant py-gutter-xs">Services</a>
+          <a href="../products/Products.html" class="font-label text-label-lg text-light-on-surface-variant py-gutter-xs">Products</a>
+          <a href="#top" class="font-label text-label-lg text-light-primary py-gutter-xs">Contact</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top" class="flex-1">
+      <section class="bg-light-surface-container-lowest border-b border-light-outline-variant py-section lg:py-section-lg">
+        <div class="max-w-[1280px] mx-auto px-gutter-lg md:px-gutter-xl flex flex-col gap-gutter-md">
+          <span class="font-label text-label-md text-light-secondary uppercase" data-design-text-token="label-md">Contact Us</span>
+          <h1 class="font-display text-display-lg-mobile md:text-display-lg text-light-primary text-balance" data-design-text-token="display-lg">Have a Project in Mind? Let&#39;s Talk.</h1>
+          <p class="font-body text-body-lg text-light-on-surface-variant max-w-2xl text-pretty" data-design-text-token="body-lg">
+            Looking for the right software or technology solution for your business? Tell us what you need. Our team would be happy to discuss your requirements.
+          </p>
+        </div>
+      </section>
+
+      <section id="contact-form" class="py-section lg:py-section-lg bg-light-surface">
+        <div class="max-w-[1280px] mx-auto px-gutter-lg md:px-gutter-xl grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+          <!-- Contact Form -->
+          <div class="lg:col-span-7 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg md:p-gutter-xl">
+            <h2 class="font-headline text-headline-md text-light-primary mb-gutter-md" data-design-text-token="headline-md">Project Enquiry Form</h2>
+            <form onsubmit="handleContactSubmit(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="c-name" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Full Name</label>
+                <input id="c-name" type="text" required placeholder="Your full name" class="rounded border-light-outline-variant bg-light-surface">
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="c-company" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Company Name</label>
+                <input id="c-company" type="text" placeholder="Your company name" class="rounded border-light-outline-variant bg-light-surface">
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="c-email" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Email Address</label>
+                <input id="c-email" type="email" required placeholder="name@company.com" class="rounded border-light-outline-variant bg-light-surface">
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="c-phone" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Phone Number</label>
+                <input id="c-phone" type="tel" placeholder="+00 000 000 0000" class="rounded border-light-outline-variant bg-light-surface">
+              </div>
+              <div class="sm:col-span-2 flex flex-col gap-gutter-xs">
+                <label for="c-service" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Select Service</label>
+                <select id="c-service" class="rounded border-light-outline-variant bg-light-surface">
+                  <option>Website Development</option>
+                  <option>Ecommerce Development</option>
+                  <option>Custom Software Development</option>
+                  <option>CRM Development</option>
+                  <option>ERP Development</option>
+                  <option>Mobile App Development</option>
+                  <option>Digital Marketing</option>
+                  <option>SEO Services</option>
+                  <option>Online Technical Support</option>
+                  <option>School Management Software</option>
+                  <option>Hotel Management Software</option>
+                  <option>Warehouse Management Software</option>
+                  <option>Parking Management Software</option>
+                  <option>Travel Management Software</option>
+                  <option>Restaurant Management Software</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2 flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Preferred Contact Method</span>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+                  <label class="flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface cursor-pointer">
+                    <input type="radio" name="contact-method" value="email" checked class="text-light-secondary focus:ring-light-secondary">
+                    <span class="material-symbols-outlined text-title-md text-light-secondary" aria-hidden="true">mail</span>
+                    <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Email</span>
+                  </label>
+                  <label class="flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface cursor-pointer">
+                    <input type="radio" name="contact-method" value="whatsapp" class="text-light-secondary focus:ring-light-secondary">
+                    <span class="material-symbols-outlined text-title-md text-light-secondary" aria-hidden="true">chat</span>
+                    <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">WhatsApp</span>
+                  </label>
+                  <label class="flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface cursor-pointer">
+                    <input type="radio" name="contact-method" value="video-call" class="text-light-secondary focus:ring-light-secondary">
+                    <span class="material-symbols-outlined text-title-md text-light-secondary" aria-hidden="true">videocam</span>
+                    <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Video Call</span>
+                  </label>
+                </div>
+              </div>
+              <div class="sm:col-span-2 flex flex-col gap-gutter-xs">
+                <label for="c-details" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Project Details</label>
+                <textarea id="c-details" rows="4" placeholder="Tell us about your requirements..." class="rounded border-light-outline-variant bg-light-surface"></textarea>
+              </div>
+              <div id="c-confirmation" hidden class="sm:col-span-2 p-gutter-md rounded bg-light-secondary-container text-light-on-secondary-container text-body-sm">
+                Thank you. Your enquiry has been recorded in this preview.
+              </div>
+              <div class="sm:col-span-2 flex flex-wrap gap-gutter-md pt-gutter-xs">
+                <button type="submit" class="px-gutter-lg py-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container">Submit Enquiry</button>
+                <button type="submit" class="px-gutter-lg py-gutter-md rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary font-label text-label-lg hover:bg-light-surface-container-low">Request a Free Consultation</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Direct Contact Options, Contact Details & Map Placeholder -->
+          <div class="lg:col-span-5 flex flex-col gap-gutter-lg">
+            <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <h2 class="font-title text-title-lg text-light-primary" data-design-text-token="title-lg">Direct Contact Options</h2>
+              <div class="grid grid-cols-1 gap-gutter-sm">
+                <a href="#contact-form" class="flex items-center justify-between gap-gutter-md p-gutter-md rounded border border-light-outline-variant bg-light-surface hover:border-light-secondary">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="material-symbols-outlined text-title-lg text-light-secondary" aria-hidden="true">chat</span>
+                    <div class="flex flex-col">
+                      <span class="font-title text-title-md text-light-primary" data-design-text-token="title-md">WhatsApp Chat</span>
+                      <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">[WhatsApp Number Placeholder]</span>
+                    </div>
+                  </div>
+                  <span class="material-symbols-outlined text-title-md text-light-secondary" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="#contact-form" class="flex items-center justify-between gap-gutter-md p-gutter-md rounded border border-light-outline-variant bg-light-surface hover:border-light-secondary">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="material-symbols-outlined text-title-lg text-light-secondary" aria-hidden="true">videocam</span>
+                    <div class="flex flex-col">
+                      <span class="font-title text-title-md text-light-primary" data-design-text-token="title-md">Schedule a Video Call</span>
+                      <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">[Google Meet / Zoom Booking Link]</span>
+                    </div>
+                  </div>
+                  <span class="material-symbols-outlined text-title-md text-light-secondary" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="mailto:contact@globalinfosoft.com" class="flex items-center justify-between gap-gutter-md p-gutter-md rounded border border-light-outline-variant bg-light-surface hover:border-light-secondary">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="material-symbols-outlined text-title-lg text-light-secondary" aria-hidden="true">mail</span>
+                    <div class="flex flex-col">
+                      <span class="font-title text-title-md text-light-primary" data-design-text-token="title-md">Email Our Team</span>
+                      <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">[contact@globalinfosoft.com]</span>
+                    </div>
+                  </div>
+                  <span class="material-symbols-outlined text-title-md text-light-secondary" aria-hidden="true">arrow_forward</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <h2 class="font-title text-title-lg text-light-primary" data-design-text-token="title-lg">Contact Details</h2>
+              <div class="flex flex-col gap-gutter-sm">
+                <div>
+                  <span class="font-label text-label-sm text-light-on-surface-variant uppercase block">Business Phone</span>
+                  <span class="font-mono text-mono-sm text-light-primary">[Phone Number Placeholder]</span>
+                </div>
+                <div>
+                  <span class="font-label text-label-sm text-light-on-surface-variant uppercase block">Business Email</span>
+                  <span class="font-mono text-mono-sm text-light-primary">[contact@globalinfosoft.com]</span>
+                </div>
+                <div>
+                  <span class="font-label text-label-sm text-light-on-surface-variant uppercase block">Office Address</span>
+                  <span class="font-body text-body-sm text-light-on-surface">[Office Address Placeholder]</span>
+                </div>
+                <div>
+                  <span class="font-label text-label-sm text-light-on-surface-variant uppercase block">Social Profiles</span>
+                  <div class="flex items-center gap-gutter-md pt-gutter-xs">
+                    <span class="font-label text-label-md text-light-secondary">[LinkedIn Profile URL]</span>
+                    <span class="font-label text-label-md text-light-secondary">[Social Media Links]</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Google Maps Placeholder -->
+            <div class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-lg h-64 flex flex-col items-center justify-center text-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-light-secondary text-headline-lg" aria-hidden="true">location_on</span>
+              <span class="font-title text-title-md text-light-primary" data-design-text-token="title-md">Google Maps Placeholder</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">[Embed verified Global Infosoft office map coordinates here]</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-light-primary text-light-on-primary border-t border-light-primary-container pt-section pb-gutter-xl">
+      <div class="max-w-[1280px] mx-auto px-gutter-lg md:px-gutter-xl flex flex-col gap-gutter-xl">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-gutter-xl">
+          <div class="lg:col-span-4 flex flex-col gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCLRvWZlSY7yrMC-4nKGP4GZUbILXhU637QaVq8XgGGQuezDlJz6aaxD_j2O_8bMwTYxwb1RHChihI9LuB4jqkvLbJzDxR4Jk2T44hlxu_zSWMb4_epGkkOMGSY5FjPypIieKMtif05aUemPEZ4sqUfhUJ2F2d6ikQKdP9kV5mALjXV2mVRwQdpMZwGAy1107fh6irKVqzB-V0SZVzYn6CcFp9uAb3uTYXTt8vVT1KH2OYZYbEG43K1e44" alt="Global Infosoft logo" class="w-8 h-8 rounded bg-light-surface-container-lowest p-1 object-contain shrink-0" data-stitch-original-src="0967f231142e2284===../../uploads/file-8e337c.png">
+              <span class="font-headline text-title-lg text-light-on-primary">Global Infosoft</span>
+            </div>
+            <p class="font-body text-body-sm text-light-on-primary-container">IT company providing custom software development, digital marketing, business management software products, and online technical support.</p>
+          </div>
+          <div class="lg:col-span-2 flex flex-col gap-gutter-sm">
+            <span class="font-label text-label-md text-light-on-primary uppercase">Quick Links</span>
+            <nav class="flex flex-col gap-gutter-xs">
+              <a href="../home/Home.html" class="font-body text-body-sm text-light-on-primary-container hover:text-light-on-primary">Home</a>
+              <a href="../about-us/AboutUs.html" class="font-body text-body-sm text-light-on-primary-container hover:text-light-on-primary">About Us</a>
+              <a href="../services/Services.html" class="font-body text-body-sm text-light-on-primary-container hover:text-light-on-primary">Our Services</a>
+              <a href="../products/Products.html" class="font-body text-body-sm text-light-on-primary-container hover:text-light-on-primary">Products</a>
+            </nav>
+          </div>
+          <div class="lg:col-span-3 flex flex-col gap-gutter-sm">
+            <span class="font-label text-label-md text-light-on-primary uppercase">Software Products</span>
+            <nav class="flex flex-col gap-gutter-xs">
+              <a href="../products/Products.html#hrm-payroll" class="font-body text-body-sm text-light-on-primary-container hover:text-light-on-primary">HRM &amp; Payroll Software</a>
+              <a href="../products/Products.html#school" class="font-body text-body-sm text-light-on-primary-container hover:text-light-on-primary">School Management Software</a>
+              <a href="../products/Products.html#hotel" class="font-body text-body-sm text-light-on-primary-container hover:text-light-on-primary">Hotel Management Software</a>
+              <a href="../products/Products.html#warehouse" class="font-body text-body-sm text-light-on-primary-container hover:text-light-on-primary">Warehouse Management Software</a>
+            </nav>
+          </div>
+          <div class="lg:col-span-3 flex flex-col gap-gutter-sm">
+            <span class="font-label text-label-md text-light-on-primary uppercase">Contact Information</span>
+            <span class="font-body text-body-sm text-light-on-primary-container">[Office Address Placeholder]</span>
+            <span class="font-mono text-mono-sm text-light-on-primary-container">[Phone Number Placeholder]</span>
+            <span class="font-mono text-mono-sm text-light-on-primary-container">[contact@globalinfosoft.com]</span>
+          </div>
+        </div>
+        <div class="border-t border-light-primary-container pt-gutter-lg flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+          <span class="font-body text-body-sm text-light-on-primary-container">© 2026 Global Infosoft. All rights reserved.</span>
+          <div class="flex items-center gap-gutter-lg">
+            <a id="privacy" href="#privacy" class="font-body text-body-sm text-light-on-primary-container">Privacy Policy</a>
+            <a id="terms" href="#terms" class="font-body text-body-sm text-light-on-primary-container">Terms and Conditions</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+  <script>
+    function toggleMobileMenu() { const m = document.getElementById('mobile-menu'); m.hasAttribute('hidden') ? m.removeAttribute('hidden') : m.setAttribute('hidden', ''); }
+    function handleContactSubmit(e) { e.preventDefault(); document.getElementById('c-confirmation').removeAttribute('hidden'); }
+  </script>
+
+
+</body></html>

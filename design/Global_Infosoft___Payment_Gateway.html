@@ -1,0 +1,714 @@
+<!DOCTYPE html><html lang="en" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payment Gateway — Global Infosoft</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="7f0c3351d8849c82===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#001026',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0B2545',
+        'light-on-primary-container': '#D5E3FF',
+        'light-secondary': '#006781',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DEF4FF',
+        'light-on-secondary-container': '#004D62',
+        'light-tertiary': '#1D0B00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#3C1D00',
+        'light-on-tertiary-container': '#B38259',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9FC',
+        'light-on-background': '#1B1B1E',
+        'light-surface': '#FAF9FC',
+        'light-surface-dim': '#DBD9DD',
+        'light-surface-bright': '#FAF9FC',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F3F6',
+        'light-surface-container': '#EFEDF0',
+        'light-surface-container-high': '#E9E7EB',
+        'light-surface-container-highest': '#E3E2E5',
+        'light-on-surface': '#1B1B1E',
+        'light-surface-variant': '#E0E2EB',
+        'light-on-surface-variant': '#44474E',
+        'light-outline': '#74777F',
+        'light-outline-variant': '#C4C6CF',
+        'light-inverse-surface': '#303033',
+        'light-inverse-on-surface': '#F2F0F3',
+        'light-inverse-primary': '#B1C7F0',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#B1C7F0',
+        'dark-on-primary': '#193151',
+        'dark-primary-container': '#0B2545',
+        'dark-on-primary-container': '#D5E3FF',
+        'dark-secondary': '#81D1F0',
+        'dark-on-secondary': '#003544',
+        'dark-secondary-container': '#006F8A',
+        'dark-on-secondary-container': '#BEEBFF',
+        'dark-tertiary': '#F3BB8E',
+        'dark-on-tertiary': '#4A2807',
+        'dark-tertiary-container': '#3C1D00',
+        'dark-on-tertiary-container': '#B38259',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121316',
+        'dark-on-background': '#E3E2E5',
+        'dark-surface': '#121316',
+        'dark-surface-dim': '#121316',
+        'dark-surface-bright': '#38393C',
+        'dark-surface-container-lowest': '#0D0E11',
+        'dark-surface-container-low': '#1B1B1E',
+        'dark-surface-container': '#1F2022',
+        'dark-surface-container-high': '#292A2C',
+        'dark-surface-container-highest': '#343537',
+        'dark-on-surface': '#E3E2E5',
+        'dark-surface-variant': '#44474E',
+        'dark-on-surface-variant': '#C4C6CF',
+        'dark-outline': '#8E9098',
+        'dark-outline-variant': '#44474E',
+        'dark-inverse-surface': '#E3E2E5',
+        'dark-inverse-on-surface': '#303033',
+        'dark-inverse-primary': '#495F82',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'section-lg': '96px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Jost"', 'sans-serif'],
+        'headline': ['"Jost"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '62px', letterSpacing: '-1.2px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '600' }],
+        'display-md': ['42px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '600' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased selection:bg-light-secondary-container selection:text-light-on-secondary-container">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Sticky Corporate Header -->
+    <header class="sticky top-0 z-50 bg-light-surface-container-lowest border-b border-light-outline-variant">
+      <div class="max-w-[1280px] mx-auto px-gutter-lg md:px-gutter-xl h-20 flex items-center justify-between gap-gutter-md">
+        <a href="../home/Home.html" class="flex items-center gap-gutter-sm shrink-0">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCLRvWZlSY7yrMC-4nKGP4GZUbILXhU637QaVq8XgGGQuezDlJz6aaxD_j2O_8bMwTYxwb1RHChihI9LuB4jqkvLbJzDxR4Jk2T44hlxu_zSWMb4_epGkkOMGSY5FjPypIieKMtif05aUemPEZ4sqUfhUJ2F2d6ikQKdP9kV5mALjXV2mVRwQdpMZwGAy1107fh6irKVqzB-V0SZVzYn6CcFp9uAb3uTYXTt8vVT1KH2OYZYbEG43K1e44" alt="Global Infosoft logo" class="w-9 h-9 object-contain shrink-0" data-stitch-original-src="0967f231142e2284===../../uploads/file-8e337c.png">
+          <div class="flex flex-col">
+            <span class="font-headline text-title-lg text-light-primary leading-none" data-design-text-token="title-lg">Global Infosoft</span>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Software &amp; IT Solutions</span>
+          </div>
+        </a>
+
+        <nav aria-label="Primary Navigation" class="hidden xl:flex items-center gap-gutter-lg">
+          <a href="../home/Home.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-lg">Home</a>
+          <a href="../about-us/AboutUs.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-lg">About Us</a>
+          <a href="../services/Services.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-lg">Services</a>
+          <a href="../products/Products.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-lg">Products</a>
+          <a href="../industries/Industries.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-lg">Industries</a>
+          <a href="../portfolio/Portfolio.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-lg">Portfolio</a>
+          <a href="../blog/Blog.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-lg">Blog</a>
+          <a href="../contact/Contact.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary" data-design-text-token="label-lg">Contact</a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-md">
+          <button type="button" onclick="openDemoModal()" class="hidden sm:inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Request a Demo</span>
+          </button>
+          <button type="button" aria-label="Toggle navigation menu" onclick="toggleMobileMenu()" class="xl:hidden inline-flex items-center justify-center w-10 h-10 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
+          </button>
+        </div>
+      </div>
+      <div id="mobile-menu" hidden class="xl:hidden border-t border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg py-gutter-lg">
+        <nav class="flex flex-col gap-gutter-sm">
+          <a href="../home/Home.html" class="font-label text-label-lg text-light-on-surface-variant py-gutter-xs" data-design-text-token="label-lg">Home</a>
+          <a href="../about-us/AboutUs.html" class="font-label text-label-lg text-light-on-surface-variant py-gutter-xs" data-design-text-token="label-lg">About Us</a>
+          <a href="../services/Services.html" class="font-label text-label-lg text-light-on-surface-variant py-gutter-xs" data-design-text-token="label-lg">Services</a>
+          <a href="../products/Products.html" class="font-label text-label-lg text-light-on-surface-variant py-gutter-xs" data-design-text-token="label-lg">Products</a>
+          <a href="../industries/Industries.html" class="font-label text-label-lg text-light-on-surface-variant py-gutter-xs" data-design-text-token="label-lg">Industries</a>
+          <a href="../portfolio/Portfolio.html" class="font-label text-label-lg text-light-on-surface-variant py-gutter-xs" data-design-text-token="label-lg">Portfolio</a>
+          <a href="../blog/Blog.html" class="font-label text-label-lg text-light-on-surface-variant py-gutter-xs" data-design-text-token="label-lg">Blog</a>
+          <a href="../contact/Contact.html" class="font-label text-label-lg text-light-on-surface-variant py-gutter-xs" data-design-text-token="label-lg">Contact</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top" class="flex-1">
+      <!-- Page Title & Security Strip -->
+      <section class="bg-light-surface-container-lowest border-b border-light-outline-variant py-gutter-xl lg:py-section">
+        <div class="max-w-[1280px] mx-auto px-gutter-lg md:px-gutter-xl flex flex-col md:flex-row md:items-end justify-between gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-sm">
+            <span class="font-label text-label-md text-light-secondary uppercase" data-design-text-token="label-md">Online Billing &amp; Checkout</span>
+            <h1 class="font-display text-display-lg-mobile md:text-display-lg text-light-primary text-balance" data-design-text-token="display-lg">Secure Payment Gateway</h1>
+            <p class="font-body text-body-lg text-light-on-surface-variant max-w-2xl text-pretty" data-design-text-token="body-lg">
+              Complete payments for Global Infosoft software licenses, technical support plans, and project invoices using cards, UPI, net banking, or bank transfer.
+            </p>
+          </div>
+          <div class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md bg-light-secondary-container text-light-on-secondary-container shrink-0 self-start md:self-auto">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">lock</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Encrypted Checkout Session</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Payment Workspace -->
+      <section class="py-section bg-light-surface">
+        <div class="max-w-[1280px] mx-auto px-gutter-lg md:px-gutter-xl">
+          <form id="payment-form" onsubmit="handlePaymentSubmit(event)" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+
+            <!-- Left Column: Payment Configuration & Method -->
+            <div class="lg:col-span-7 flex flex-col gap-gutter-xl">
+
+              <!-- Step 1: Payment Purpose -->
+              <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
+                <div class="flex items-center justify-between gap-gutter-md border-b border-light-outline-variant pb-gutter-md">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <h2 class="font-headline text-headline-sm text-light-primary" data-design-text-token="headline-sm">1. Payment Purpose &amp; Plan</h2>
+                    <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Select a software product, support plan, or enter an invoice reference.</p>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm" role="tablist" aria-label="Payment Category">
+                  <button type="button" data-purpose="product" onclick="selectPurpose(&#39;product&#39;)" class="purpose-btn px-gutter-md py-gutter-sm rounded border border-light-primary bg-light-primary text-light-on-primary font-label text-label-md text-center transition-colors duration-state-change">
+                    <span data-design-text-token="label-md">Software License</span>
+                  </button>
+                  <button type="button" data-purpose="support" onclick="selectPurpose(&#39;support&#39;)" class="purpose-btn px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-md text-center hover:bg-light-surface-container-low transition-colors duration-state-change">
+                    <span data-design-text-token="label-md">Tech Support Plan</span>
+                  </button>
+                  <button type="button" data-purpose="invoice" onclick="selectPurpose(&#39;invoice&#39;)" class="purpose-btn px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-md text-center hover:bg-light-surface-container-low transition-colors duration-state-change">
+                    <span data-design-text-token="label-md">Project Invoice</span>
+                  </button>
+                </div>
+
+                <!-- Product / Support Selector -->
+                <div id="purpose-catalog-fields" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="item-select" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Select Module or Plan</label>
+                    <select id="item-select" onchange="syncSummary()" class="rounded border-light-outline-variant bg-light-surface-container-lowest font-body text-body-md text-light-on-surface">
+                      <option value="HRM &amp; Payroll Management Software">HRM &amp; Payroll Management Software</option>
+                      <option value="School Management Software">School Management Software</option>
+                      <option value="Hotel Management Software">Hotel Management Software</option>
+                      <option value="Warehouse Management Software">Warehouse Management Software</option>
+                      <option value="Manufacturing ERP Suite">Manufacturing ERP Suite</option>
+                      <option value="Custom Software Development Milestone">Custom Software Development Milestone</option>
+                    </select>
+                  </div>
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="tier-select" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Plan Tier &amp; Cycle</label>
+                    <select id="tier-select" onchange="syncSummary()" class="rounded border-light-outline-variant bg-light-surface-container-lowest font-body text-body-md text-light-on-surface">
+                      <option value="Starter Plan — Annual">Starter Plan — Annual</option>
+                      <option value="Business Plan — Annual">Business Plan — Annual</option>
+                      <option value="Enterprise Plan — Annual">Enterprise Plan — Annual</option>
+                      <option value="Starter Plan — Monthly">Starter Plan — Monthly</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Invoice Custom Fields -->
+                <div id="purpose-invoice-fields" hidden class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="invoice-id" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Invoice Reference</label>
+                    <input id="invoice-id" type="text" value="[INV-2026-001]" oninput="syncSummary()" placeholder="[INV-2026-001]" class="rounded border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface">
+                  </div>
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="invoice-amount" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Payable Amount</label>
+                    <input id="invoice-amount" type="text" value="[Invoice Amount Placeholder]" oninput="syncSummary()" placeholder="[Enter Amount]" class="rounded border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Step 2: Payment Method -->
+              <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
+                <div class="flex flex-col gap-gutter-xs border-b border-light-outline-variant pb-gutter-md">
+                  <h2 class="font-headline text-headline-sm text-light-primary" data-design-text-token="headline-sm">2. Payment Method</h2>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Choose your preferred payment instrument.</p>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm" role="tablist" aria-label="Payment Method">
+                  <button type="button" data-method="card" onclick="selectMethod(&#39;card&#39;)" class="method-btn flex flex-col items-center justify-center gap-gutter-xs p-gutter-md rounded border border-light-primary bg-light-secondary-container text-light-on-secondary-container font-label text-label-md transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-title-lg" aria-hidden="true">credit_card</span>
+                    <span data-design-text-token="label-md">Card</span>
+                  </button>
+                  <button type="button" data-method="upi" onclick="selectMethod(&#39;upi&#39;)" class="method-btn flex flex-col items-center justify-center gap-gutter-xs p-gutter-md rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-title-lg" aria-hidden="true">qr_code_2</span>
+                    <span data-design-text-token="label-md">UPI / QR</span>
+                  </button>
+                  <button type="button" data-method="netbanking" onclick="selectMethod(&#39;netbanking&#39;)" class="method-btn flex flex-col items-center justify-center gap-gutter-xs p-gutter-md rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-title-lg" aria-hidden="true">account_balance</span>
+                    <span data-design-text-token="label-md">Net Banking</span>
+                  </button>
+                  <button type="button" data-method="transfer" onclick="selectMethod(&#39;transfer&#39;)" class="method-btn flex flex-col items-center justify-center gap-gutter-xs p-gutter-md rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-title-lg" aria-hidden="true">receipt_long</span>
+                    <span data-design-text-token="label-md">Bank Transfer</span>
+                  </button>
+                </div>
+
+                <!-- Card Panel -->
+                <div id="method-card" class="flex flex-col gap-gutter-md">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="card-name" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Cardholder Name</label>
+                    <input id="card-name" type="text" placeholder="Name on card" class="rounded border-light-outline-variant bg-light-surface-container-lowest font-body text-body-md text-light-on-surface">
+                  </div>
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="card-number" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Card Number</label>
+                    <input id="card-number" type="text" inputmode="numeric" maxlength="19" placeholder="0000 0000 0000 0000" class="rounded border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface tabular-nums">
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+                    <div class="flex flex-col gap-gutter-xs">
+                      <label for="card-expiry" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Expiry (MM / YY)</label>
+                      <input id="card-expiry" type="text" maxlength="7" placeholder="MM / YY" class="rounded border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface tabular-nums">
+                    </div>
+                    <div class="flex flex-col gap-gutter-xs">
+                      <label for="card-cvv" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Security Code (CVV)</label>
+                      <input id="card-cvv" type="password" maxlength="4" placeholder="•••" class="rounded border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface tabular-nums">
+                    </div>
+                    <div class="flex flex-col gap-gutter-xs">
+                      <label for="card-zip" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Billing Postal Code</label>
+                      <input id="card-zip" type="text" placeholder="Postal code" class="rounded border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface tabular-nums">
+                    </div>
+                  </div>
+                </div>
+
+                <!-- UPI Panel -->
+                <div id="method-upi" hidden class="grid grid-cols-1 md:grid-cols-12 gap-gutter-lg items-center">
+                  <div class="md:col-span-7 flex flex-col gap-gutter-md">
+                    <div class="flex flex-col gap-gutter-xs">
+                      <label for="upi-id" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Enter UPI ID</label>
+                      <div class="flex gap-gutter-sm">
+                        <input id="upi-id" type="text" placeholder="company@upi" class="flex-1 rounded border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface">
+                        <button type="button" onclick="verifyUpi()" class="px-gutter-md py-gutter-sm rounded bg-light-secondary text-light-on-secondary font-label text-label-md hover:bg-light-on-secondary-container">
+                          <span data-design-text-token="label-md">Verify</span>
+                        </button>
+                      </div>
+                    </div>
+                    <p id="upi-status" hidden class="font-body text-body-sm text-success" data-design-text-token="body-sm">UPI handle format verified for payment request.</p>
+                    <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Approve the collect request in your UPI app or scan the merchant QR code.</p>
+                  </div>
+                  <div class="md:col-span-5 flex flex-col items-center justify-center gap-gutter-xs p-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-low">
+                    <span class="material-symbols-outlined text-display-lg text-light-primary" aria-hidden="true">qr_code_2</span>
+                    <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">[Merchant UPI QR]</span>
+                  </div>
+                </div>
+
+                <!-- Net Banking Panel -->
+                <div id="method-netbanking" hidden class="flex flex-col gap-gutter-md">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="bank-select" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Select Your Bank</label>
+                    <select id="bank-select" class="rounded border-light-outline-variant bg-light-surface-container-lowest font-body text-body-md text-light-on-surface">
+                      <option value>Choose a corporate or retail bank</option>
+                      <option value="Bank A">[Partner Bank A Placeholder]</option>
+                      <option value="Bank B">[Partner Bank B Placeholder]</option>
+                      <option value="Bank C">[Partner Bank C Placeholder]</option>
+                      <option value="Other">Other Supported Bank</option>
+                    </select>
+                  </div>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">You will be redirected to your bank&#39;s secure authorization portal upon clicking Proceed to Pay.</p>
+                </div>
+
+                <!-- Bank Transfer Panel -->
+                <div id="method-transfer" hidden class="flex flex-col gap-gutter-md">
+                  <div class="p-gutter-md rounded-md bg-light-surface-container-low border border-light-outline-variant grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+                    <div class="flex flex-col">
+                      <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Beneficiary Name</span>
+                      <span class="font-body text-body-md text-light-primary" data-design-text-token="body-md">Global Infosoft</span>
+                    </div>
+                    <div class="flex flex-col">
+                      <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Account Number</span>
+                      <span class="font-mono text-mono-sm text-light-primary" data-design-text-token="mono-sm">[Bank Account Placeholder]</span>
+                    </div>
+                    <div class="flex flex-col">
+                      <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">IFSC / Routing Code</span>
+                      <span class="font-mono text-mono-sm text-light-primary" data-design-text-token="mono-sm">[IFSC / SWIFT Placeholder]</span>
+                    </div>
+                    <div class="flex flex-col">
+                      <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Bank &amp; Branch</span>
+                      <span class="font-body text-body-md text-light-primary" data-design-text-token="body-md">[Bank Branch Placeholder]</span>
+                    </div>
+                  </div>
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="utr-ref" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">UTR / Wire Reference Number</label>
+                    <input id="utr-ref" type="text" placeholder="Enter transaction reference after transfer" class="rounded border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Step 3: Billing Contact -->
+              <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
+                <div class="flex flex-col gap-gutter-xs border-b border-light-outline-variant pb-gutter-md">
+                  <h2 class="font-headline text-headline-sm text-light-primary" data-design-text-token="headline-sm">3. Billing &amp; Receipt Details</h2>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Your tax invoice and license confirmation will be sent to this address.</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="billing-name" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Company or Full Name</label>
+                    <input id="billing-name" type="text" required placeholder="Your organization or name" class="rounded border-light-outline-variant bg-light-surface-container-lowest font-body text-body-md text-light-on-surface">
+                  </div>
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="billing-email" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Billing Email</label>
+                    <input id="billing-email" type="email" required placeholder="accounts@company.com" class="rounded border-light-outline-variant bg-light-surface-container-lowest font-body text-body-md text-light-on-surface">
+                  </div>
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="billing-phone" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Phone / WhatsApp</label>
+                    <input id="billing-phone" type="tel" required placeholder="[Phone Number Placeholder]" class="rounded border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface">
+                  </div>
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="billing-gst" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Tax / GST Number (Optional)</label>
+                    <input id="billing-gst" type="text" placeholder="[Tax ID Placeholder]" class="rounded border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface">
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Right Column: Sticky Order Summary -->
+            <aside class="lg:col-span-5 flex flex-col gap-gutter-lg lg:sticky lg:top-28">
+              <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
+                <div class="flex items-center justify-between gap-gutter-sm border-b border-light-outline-variant pb-gutter-md">
+                  <h2 class="font-headline text-headline-sm text-light-primary" data-design-text-token="headline-sm">Order Summary</h2>
+                  <span id="summary-badge" class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">Software License</span>
+                </div>
+
+                <div class="flex flex-col gap-gutter-sm">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Selected Item</span>
+                    <span id="summary-item" class="font-title text-title-md text-light-primary" data-design-text-token="title-md">HRM &amp; Payroll Management Software</span>
+                    <span id="summary-tier" class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Starter Plan — Annual</span>
+                  </div>
+                </div>
+
+                <div class="border-t border-b border-light-outline-variant py-gutter-md flex flex-col gap-gutter-sm">
+                  <div class="flex items-center justify-between gap-gutter-md">
+                    <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Subtotal</span>
+                    <span id="summary-subtotal" class="font-mono text-mono-sm text-light-on-surface tabular-nums" data-design-text-token="mono-sm">[Plan Price Placeholder]</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-gutter-md">
+                    <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Applicable Taxes</span>
+                    <span class="font-mono text-mono-sm text-light-on-surface tabular-nums" data-design-text-token="mono-sm">[Tax Placeholder]</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-gutter-md pt-gutter-sm border-t border-light-outline-variant">
+                    <span class="font-title text-title-md text-light-primary" data-design-text-token="title-md">Total Payable</span>
+                    <span id="summary-total" class="font-headline text-headline-sm text-light-primary tabular-nums" data-design-text-token="headline-sm">[Amount Placeholder]</span>
+                  </div>
+                </div>
+
+                <!-- Promo Code -->
+                <div class="flex gap-gutter-sm">
+                  <input id="promo-code" type="text" placeholder="Partner or promo code" class="flex-1 rounded border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface">
+                  <button type="button" onclick="applyPromo()" class="px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary font-label text-label-md hover:bg-light-surface-container-low">
+                    <span data-design-text-token="label-md">Apply</span>
+                  </button>
+                </div>
+                <p id="promo-status" hidden class="font-body text-body-sm text-light-secondary" data-design-text-token="body-sm">Code recorded. Final discount reflects on your invoice.</p>
+
+                <!-- Payment Submit CTA -->
+                <button type="submit" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">lock</span>
+                  <span data-design-text-token="label-lg">Proceed to Pay</span>
+                </button>
+
+                <!-- Interactive Confirmation State -->
+                <div id="payment-confirmation" hidden class="p-gutter-md rounded-md bg-light-secondary-container text-light-on-secondary-container flex flex-col gap-gutter-xs">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="material-symbols-outlined text-title-lg text-success" aria-hidden="true">check_circle</span>
+                    <span class="font-title text-title-md text-light-primary" data-design-text-token="title-md">Payment Request Recorded</span>
+                  </div>
+                  <p class="font-body text-body-sm text-light-on-secondary-container" data-design-text-token="body-sm">
+                    Reference <span id="receipt-ref" class="font-mono text-mono-sm">TXN-2026-8410</span> has been logged for <span id="receipt-email">your billing email</span>. Connect your live gateway keys in the Admin Panel to process real transactions.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Trust & Billing Support Card -->
+              <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+                <div class="flex items-start gap-gutter-sm">
+                  <span class="material-symbols-outlined text-title-lg text-light-secondary shrink-0" aria-hidden="true">verified_user</span>
+                  <div class="flex flex-col gap-gutter-xs">
+                    <span class="font-title text-title-md text-light-primary" data-design-text-token="title-md">Instant Digital Receipt</span>
+                    <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Receive an itemized receipt and license activation details immediately after confirmation.</p>
+                  </div>
+                </div>
+                <div class="flex items-start gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+                  <span class="material-symbols-outlined text-title-lg text-light-secondary shrink-0" aria-hidden="true">support_agent</span>
+                  <div class="flex flex-col gap-gutter-xs">
+                    <span class="font-title text-title-md text-light-primary" data-design-text-token="title-md">Need Billing Assistance?</span>
+                    <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                      Reach our team via <a href="../contact/Contact.html" class="text-light-secondary hover:text-light-primary underline">Contact Us</a> or <a href="../online-tech-support/OnlineTechSupport.html" class="text-light-secondary hover:text-light-primary underline">Online Technical Support</a>.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </aside>
+
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-light-primary text-light-on-primary border-t border-light-primary-container pt-section pb-gutter-xl">
+      <div class="max-w-[1280px] mx-auto px-gutter-lg md:px-gutter-xl flex flex-col gap-gutter-xl">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-gutter-xl">
+          <div class="lg:col-span-4 flex flex-col gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCLRvWZlSY7yrMC-4nKGP4GZUbILXhU637QaVq8XgGGQuezDlJz6aaxD_j2O_8bMwTYxwb1RHChihI9LuB4jqkvLbJzDxR4Jk2T44hlxu_zSWMb4_epGkkOMGSY5FjPypIieKMtif05aUemPEZ4sqUfhUJ2F2d6ikQKdP9kV5mALjXV2mVRwQdpMZwGAy1107fh6irKVqzB-V0SZVzYn6CcFp9uAb3uTYXTt8vVT1KH2OYZYbEG43K1e44" alt="Global Infosoft logo" class="w-8 h-8 rounded bg-light-surface-container-lowest p-1 object-contain shrink-0" data-stitch-original-src="0967f231142e2284===../../uploads/file-8e337c.png">
+              <span class="font-headline text-title-lg text-light-on-primary" data-design-text-token="title-lg">Global Infosoft</span>
+            </div>
+            <p class="font-body text-body-sm text-light-on-primary-container" data-design-text-token="body-sm">IT company providing custom software development, digital marketing, business management software products, and online technical support.</p>
+          </div>
+          <div class="lg:col-span-2 flex flex-col gap-gutter-sm">
+            <span class="font-label text-label-md text-light-on-primary uppercase" data-design-text-token="label-md">Quick Links</span>
+            <nav class="flex flex-col gap-gutter-xs">
+              <a href="../home/Home.html" class="font-body text-body-sm text-light-on-primary-container hover:text-light-on-primary" data-design-text-token="body-sm">Home</a>
+              <a href="../about-us/AboutUs.html" class="font-body text-body-sm text-light-on-primary-container hover:text-light-on-primary" data-design-text-token="body-sm">About Us</a>
+              <a href="../services/Services.html" class="font-body text-body-sm text-light-on-primary-container hover:text-light-on-primary" data-design-text-token="body-sm">Our Services</a>
+              <a href="../contact/Contact.html" class="font-body text-body-sm text-light-on-primary-container hover:text-light-on-primary" data-design-text-token="body-sm">Contact Us</a>
+            </nav>
+          </div>
+          <div class="lg:col-span-3 flex flex-col gap-gutter-sm">
+            <span class="font-label text-label-md text-light-on-primary uppercase" data-design-text-token="label-md">Software Products</span>
+            <nav class="flex flex-col gap-gutter-xs">
+              <a href="../products/Products.html#hrm-payroll" class="font-body text-body-sm text-light-on-primary-container hover:text-light-on-primary" data-design-text-token="body-sm">HRM &amp; Payroll Software</a>
+              <a href="../products/Products.html#school" class="font-body text-body-sm text-light-on-primary-container hover:text-light-on-primary" data-design-text-token="body-sm">School Management Software</a>
+              <a href="../products/Products.html#hotel" class="font-body text-body-sm text-light-on-primary-container hover:text-light-on-primary" data-design-text-token="body-sm">Hotel Management Software</a>
+              <a href="../products/Products.html#warehouse" class="font-body text-body-sm text-light-on-primary-container hover:text-light-on-primary" data-design-text-token="body-sm">Warehouse Management Software</a>
+            </nav>
+          </div>
+          <div class="lg:col-span-3 flex flex-col gap-gutter-sm">
+            <span class="font-label text-label-md text-light-on-primary uppercase" data-design-text-token="label-md">Contact Information</span>
+            <span class="font-body text-body-sm text-light-on-primary-container" data-design-text-token="body-sm">[Office Address Placeholder]</span>
+            <span class="font-mono text-mono-sm text-light-on-primary-container" data-design-text-token="mono-sm">[Phone Number Placeholder]</span>
+            <span class="font-mono text-mono-sm text-light-on-primary-container" data-design-text-token="mono-sm">[contact@globalinfosoft.com]</span>
+          </div>
+        </div>
+        <div class="border-t border-light-primary-container pt-gutter-lg flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+          <span class="font-body text-body-sm text-light-on-primary-container" data-design-text-token="body-sm">© 2026 Global Infosoft. All rights reserved.</span>
+          <div class="flex items-center gap-gutter-lg">
+            <a href="../contact/Contact.html#privacy" class="font-body text-body-sm text-light-on-primary-container" data-design-text-token="body-sm">Privacy Policy</a>
+            <a href="../contact/Contact.html#terms" class="font-body text-body-sm text-light-on-primary-container" data-design-text-token="body-sm">Terms and Conditions</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Demo Request Modal -->
+  <div id="demo-modal" hidden class="fixed inset-0 z-50 bg-light-scrim/60 flex items-center justify-center p-gutter-md">
+    <div role="dialog" aria-modal="true" class="w-full max-w-lg bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between">
+        <h3 class="font-headline text-headline-md text-light-primary" data-design-text-token="headline-md">Request a Product Demo</h3>
+        <button type="button" onclick="closeDemoModal()" aria-label="Close dialog" class="w-9 h-9 rounded border border-light-outline-variant"><span class="material-symbols-outlined text-title-md">close</span></button>
+      </div>
+      <form onsubmit="handleDemoSubmit(event)" class="flex flex-col gap-gutter-md">
+        <input type="text" required placeholder="Full Name" class="rounded border-light-outline-variant">
+        <input type="email" required placeholder="Work Email" class="rounded border-light-outline-variant">
+        <div id="demo-confirmation" hidden class="p-gutter-sm rounded bg-light-secondary-container text-light-on-secondary-container text-body-sm">Thank you. Your demo request has been recorded.</div>
+        <button type="submit" class="px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">Schedule Walkthrough</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let currentPurpose = 'product';
+
+    function toggleMobileMenu() {
+      const m = document.getElementById('mobile-menu');
+      m.hasAttribute('hidden') ? m.removeAttribute('hidden') : m.setAttribute('hidden', '');
+    }
+
+    function openDemoModal() {
+      document.getElementById('demo-confirmation').setAttribute('hidden', '');
+      document.getElementById('demo-modal').removeAttribute('hidden');
+    }
+
+    function closeDemoModal() {
+      document.getElementById('demo-modal').setAttribute('hidden', '');
+    }
+
+    function handleDemoSubmit(e) {
+      e.preventDefault();
+      document.getElementById('demo-confirmation').removeAttribute('hidden');
+    }
+
+    function selectPurpose(purpose) {
+      currentPurpose = purpose;
+      document.querySelectorAll('.purpose-btn').forEach(btn => {
+        const active = btn.dataset.purpose === purpose;
+        btn.classList.toggle('bg-light-primary', active);
+        btn.classList.toggle('text-light-on-primary', active);
+        btn.classList.toggle('border-light-primary', active);
+        btn.classList.toggle('bg-light-surface-container-lowest', !active);
+        btn.classList.toggle('text-light-on-surface', !active);
+        btn.classList.toggle('border-light-outline-variant', !active);
+      });
+
+      const catalogFields = document.getElementById('purpose-catalog-fields');
+      const invoiceFields = document.getElementById('purpose-invoice-fields');
+      const itemSelect = document.getElementById('item-select');
+      const summaryBadge = document.getElementById('summary-badge');
+
+      if (purpose === 'invoice') {
+        catalogFields.setAttribute('hidden', '');
+        invoiceFields.removeAttribute('hidden');
+        summaryBadge.textContent = 'Project Invoice';
+      } else {
+        catalogFields.removeAttribute('hidden');
+        invoiceFields.setAttribute('hidden', '');
+        if (purpose === 'support') {
+          summaryBadge.textContent = 'Tech Support Plan';
+          itemSelect.innerHTML = [
+            '<option value="Standard Technical Support Plan">Standard Technical Support Plan</option>',
+            '<option value="Priority Remote Support Plan">Priority Remote Support Plan</option>',
+            '<option value="Enterprise Dedicated Support Plan">Enterprise Dedicated Support Plan</option>'
+          ].join('');
+        } else {
+          summaryBadge.textContent = 'Software License';
+          itemSelect.innerHTML = [
+            '<option value="HRM &amp; Payroll Management Software">HRM &amp; Payroll Management Software</option>',
+            '<option value="School Management Software">School Management Software</option>',
+            '<option value="Hotel Management Software">Hotel Management Software</option>',
+            '<option value="Warehouse Management Software">Warehouse Management Software</option>',
+            '<option value="Manufacturing ERP Suite">Manufacturing ERP Suite</option>',
+            '<option value="Custom Software Development Milestone">Custom Software Development Milestone</option>'
+          ].join('');
+        }
+      }
+      syncSummary();
+    }
+
+    function syncSummary() {
+      const summaryItem = document.getElementById('summary-item');
+      const summaryTier = document.getElementById('summary-tier');
+      const summarySubtotal = document.getElementById('summary-subtotal');
+      const summaryTotal = document.getElementById('summary-total');
+
+      if (currentPurpose === 'invoice') {
+        const invId = document.getElementById('invoice-id').value.trim() || '[INV-2026-001]';
+        const invAmt = document.getElementById('invoice-amount').value.trim() || '[Invoice Amount Placeholder]';
+        summaryItem.textContent = 'Invoice ' + invId;
+        summaryTier.textContent = 'One-Time Invoice Settlement';
+        summarySubtotal.textContent = invAmt;
+        summaryTotal.textContent = invAmt;
+      } else {
+        summaryItem.textContent = document.getElementById('item-select').value;
+        summaryTier.textContent = document.getElementById('tier-select').value;
+        summarySubtotal.textContent = '[Plan Price Placeholder]';
+        summaryTotal.textContent = '[Amount Placeholder]';
+      }
+    }
+
+    function selectMethod(method) {
+      document.querySelectorAll('.method-btn').forEach(btn => {
+        const active = btn.dataset.method === method;
+        btn.classList.toggle('border-light-primary', active);
+        btn.classList.toggle('bg-light-secondary-container', active);
+        btn.classList.toggle('text-light-on-secondary-container', active);
+        btn.classList.toggle('border-light-outline-variant', !active);
+        btn.classList.toggle('bg-light-surface-container-lowest', !active);
+        btn.classList.toggle('text-light-on-surface', !active);
+      });
+
+      ['card', 'upi', 'netbanking', 'transfer'].forEach(m => {
+        const panel = document.getElementById('method-' + m);
+        if (m === method) {
+          panel.removeAttribute('hidden');
+        } else {
+          panel.setAttribute('hidden', '');
+        }
+      });
+    }
+
+    function verifyUpi() {
+      document.getElementById('upi-status').removeAttribute('hidden');
+    }
+
+    function applyPromo() {
+      document.getElementById('promo-status').removeAttribute('hidden');
+    }
+
+    function handlePaymentSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById('billing-email').value.trim() || 'your billing email';
+      document.getElementById('receipt-email').textContent = email;
+      document.getElementById('payment-confirmation').removeAttribute('hidden');
+    }
+  </script>
+
+
+</body></html>
