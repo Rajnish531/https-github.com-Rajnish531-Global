@@ -9,6 +9,10 @@ import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { SeoHead } from './components/SeoHead';
 import { AppProvider, useApp } from './context/AppContext';
+import {
+  SERVICE_LANDING_ROUTES,
+  type ServiceLandingRoute,
+} from './data/serviceLandingData';
 import { AboutPage } from './pages/AboutPage';
 import { AdminPage } from './pages/AdminPage';
 import { BlogPage } from './pages/BlogPage';
@@ -19,6 +23,7 @@ import { IndustriesPage } from './pages/IndustriesPage';
 import { PaymentsPage } from './pages/PaymentsPage';
 import { PortfolioPage } from './pages/PortfolioPage';
 import { ProductsPage } from './pages/ProductsPage';
+import { ServiceLandingPage } from './pages/ServiceLandingPage';
 import { ServicesPage } from './pages/ServicesPage';
 import { SupportPage } from './pages/SupportPage';
 
@@ -35,41 +40,45 @@ const AppRouter: React.FC = () => {
   }
 
   let activePage: React.ReactNode;
-  switch (route) {
-    case 'about':
-      activePage = <AboutPage />;
-      break;
-    case 'services':
-      activePage = <ServicesPage />;
-      break;
-    case 'products':
-      activePage = <ProductsPage />;
-      break;
-    case 'industries':
-      activePage = <IndustriesPage />;
-      break;
-    case 'portfolio':
-      activePage = <PortfolioPage />;
-      break;
-    case 'blog':
-      activePage = <BlogPage />;
-      break;
-    case 'contact':
-      activePage = <ContactPage />;
-      break;
-    case 'support':
-      activePage = <SupportPage />;
-      break;
-    case 'payments':
-      activePage = <PaymentsPage />;
-      break;
-    case 'careers':
-      activePage = <CareersPage />;
-      break;
-    case 'home':
-    default:
-      activePage = <HomePage />;
-      break;
+  if (SERVICE_LANDING_ROUTES.includes(route as ServiceLandingRoute)) {
+    activePage = <ServiceLandingPage route={route as ServiceLandingRoute} />;
+  } else {
+    switch (route) {
+      case 'about':
+        activePage = <AboutPage />;
+        break;
+      case 'services':
+        activePage = <ServicesPage />;
+        break;
+      case 'products':
+        activePage = <ProductsPage />;
+        break;
+      case 'industries':
+        activePage = <IndustriesPage />;
+        break;
+      case 'portfolio':
+        activePage = <PortfolioPage />;
+        break;
+      case 'blog':
+        activePage = <BlogPage />;
+        break;
+      case 'contact':
+        activePage = <ContactPage />;
+        break;
+      case 'support':
+        activePage = <SupportPage />;
+        break;
+      case 'payments':
+        activePage = <PaymentsPage />;
+        break;
+      case 'careers':
+        activePage = <CareersPage />;
+        break;
+      case 'home':
+      default:
+        activePage = <HomePage />;
+        break;
+    }
   }
 
   return (

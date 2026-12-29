@@ -43,9 +43,8 @@ const GLOBAL_HUBS: GlobalHub[] = [
     badgeStyle: { left: '3%', top: '12%' },
     ctrlX: 33,
     ctrlY: 16,
-    color: '#006781',
-    targetRoute: 'services',
-    targetAnchor: 'erp-dev',
+    color: '#681F43',
+    targetRoute: 'crm-erp-development',
     icon: Network,
   },
   {
@@ -57,48 +56,46 @@ const GLOBAL_HUBS: GlobalHub[] = [
     badgeStyle: { left: '3%', top: '53%' },
     ctrlX: 35,
     ctrlY: 40,
-    color: '#0284C7',
-    targetRoute: 'services',
-    targetAnchor: 'custom-dev',
+    color: '#8C5F2B',
+    targetRoute: 'custom-software-development',
     icon: Code2,
   },
   {
     id: 'uk',
-    country: 'UK • London',
+    country: 'UK • Europe',
     service: 'Online Tech Support',
     pinX: 47.4,
     pinY: 34.5,
     badgeStyle: { left: '39%', top: '10%' },
     ctrlX: 42,
     ctrlY: 30,
-    color: '#E11D74',
-    targetRoute: 'support',
+    color: '#7A284E',
+    targetRoute: 'tech-support',
     icon: Headset,
   },
   {
     id: 'uae',
-    country: 'UAE',
+    country: 'Australia • Global',
     service: 'Digital & SEO',
     pinX: 62.6,
     pinY: 49.8,
     badgeStyle: { right: '5%', top: '20%' },
     ctrlX: 57,
     ctrlY: 28,
-    color: '#16A34A',
-    targetRoute: 'services',
-    targetAnchor: 'digital-marketing',
+    color: '#A5753C',
+    targetRoute: 'digital-marketing',
     icon: Megaphone,
   },
   {
     id: 'india',
-    country: 'India',
-    service: 'HRM & Payroll Suite',
+    country: 'India • HQ',
+    service: 'HRM & ERP Suite',
     pinX: 69.8,
     pinY: 53.0,
     badgeStyle: { right: '4%', bottom: '18%' },
     ctrlX: 60,
     ctrlY: 46,
-    color: '#0B2545',
+    color: '#43162F',
     targetRoute: 'products',
     targetAnchor: 'hrm-payroll',
     icon: Fingerprint,
@@ -138,7 +135,7 @@ export const GlobalReachMap: React.FC = () => {
     <div
       role="region"
       aria-label="Global Infosoft services spreading worldwide across Canada, USA, UK, UAE, and India"
-      className="relative w-full aspect-[4/3] rounded-[12px] overflow-hidden border border-light-outline-variant/75 shadow-lg bg-[#F4F8FC]"
+      className="relative w-full aspect-[4/3] rounded-[12px] overflow-hidden border border-light-outline-variant shadow-lg bg-[#EFE5D4]"
     >
       {/* Top animated shimmer bar */}
       <div
@@ -149,16 +146,16 @@ export const GlobalReachMap: React.FC = () => {
       {/* Crisp minimalist world map background */}
       <img
         src={IMAGES.heroWorldMap}
-        alt="World map showing Global Infosoft reach across Canada, USA, UK, UAE, and India"
+        alt="World map showing Global Infosoft reach across India, UK, USA, Canada, Europe, and Australia"
         loading="eager"
-        className="absolute inset-0 w-full h-full object-cover select-none"
+        className="absolute inset-0 w-full h-full object-cover select-none sepia-[0.22] saturate-[0.72] brightness-[0.99]"
         draggable={false}
       />
 
-      {/* Soft translucent edge vignette so floating service labels pop cleanly */}
+      {/* Soft warm ivory edge vignette so floating service labels pop cleanly */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-white/55 via-transparent to-white/40"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#F3EBDD]/70 via-[#681F43]/[0.03] to-[#F3EBDD]/50"
       />
 
       {/* Animated SVG arcs spreading OUT from the transparent center logo */}
@@ -227,7 +224,7 @@ export const GlobalReachMap: React.FC = () => {
       <div
         aria-hidden="true"
         style={{ left: `${HUB_CENTER_X}%`, top: `${HUB_CENTER_Y}%` }}
-        className="pointer-events-none absolute w-24 h-24 rounded-full border-2 border-light-secondary/45 animate-sonar-spread z-10"
+        className="pointer-events-none absolute w-24 h-24 rounded-full border-2 border-[#C79A62]/55 animate-sonar-spread z-10"
       />
       <div
         aria-hidden="true"
@@ -236,7 +233,7 @@ export const GlobalReachMap: React.FC = () => {
           top: `${HUB_CENTER_Y}%`,
           animationDelay: '1.1s',
         }}
-        className="pointer-events-none absolute w-24 h-24 rounded-full border-2 border-[#0284C7]/35 animate-sonar-spread z-10"
+        className="pointer-events-none absolute w-24 h-24 rounded-full border-2 border-[#681F43]/40 animate-sonar-spread z-10"
       />
       <div
         aria-hidden="true"
@@ -245,7 +242,7 @@ export const GlobalReachMap: React.FC = () => {
           top: `${HUB_CENTER_Y}%`,
           animationDelay: '2.2s',
         }}
-        className="pointer-events-none absolute w-24 h-24 rounded-full border border-light-primary/25 animate-sonar-spread z-10"
+        className="pointer-events-none absolute w-24 h-24 rounded-full border border-[#43162F]/25 animate-sonar-spread z-10"
       />
 
       {/* Slowly spinning dashed orbital ring around transparent center logo */}
@@ -273,7 +270,7 @@ export const GlobalReachMap: React.FC = () => {
         <img
           src={IMAGES.logo}
           alt="Global Infosoft"
-          className="w-12 h-12 sm:w-16 sm:h-16 object-contain drop-shadow-[0_4px_12px_rgba(0,16,38,0.28)]"
+          className="w-12 h-12 sm:w-16 sm:h-16 object-contain drop-shadow-[0_4px_12px_rgba(67,22,47,0.32)]"
           draggable={false}
         />
       </div>
@@ -355,7 +352,7 @@ export const GlobalReachMap: React.FC = () => {
           <span>Global Service Delivery</span>
         </span>
         <span className="font-medium text-light-on-surface-variant truncate">
-          Canada • USA • UK • UAE • India
+          India • UK • USA • Canada • Europe • Australia
         </span>
       </div>
     </div>

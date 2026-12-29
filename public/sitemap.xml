@@ -6,16 +6,16 @@
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en-in" href="https://www.globalinfosofts.com/?region=in" />
+    <xhtml:link rel="alternate" hreflang="en-gb" href="https://www.globalinfosofts.com/?region=gb" />
     <xhtml:link rel="alternate" hreflang="en-us" href="https://www.globalinfosofts.com/?region=us" />
     <xhtml:link rel="alternate" hreflang="en-ca" href="https://www.globalinfosofts.com/?region=ca" />
-    <xhtml:link rel="alternate" hreflang="en-gb" href="https://www.globalinfosofts.com/?region=gb" />
-    <xhtml:link rel="alternate" hreflang="en-ae" href="https://www.globalinfosofts.com/?region=ae" />
+    <xhtml:link rel="alternate" hreflang="en-au" href="https://www.globalinfosofts.com/?region=au" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.globalinfosofts.com/" />
   </url>
   <url>
     <loc>https://www.globalinfosofts.com/#/about</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://www.globalinfosofts.com/#/services</loc>
@@ -23,9 +23,49 @@
     <priority>0.95</priority>
   </url>
   <url>
-    <loc>https://www.globalinfosofts.com/#/products</loc>
+    <loc>https://www.globalinfosofts.com/#/website-development</loc>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://www.globalinfosofts.com/#/custom-software-development</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://www.globalinfosofts.com/#/crm-erp-development</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://www.globalinfosofts.com/#/ecommerce-development</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://www.globalinfosofts.com/#/mobile-app-development</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://www.globalinfosofts.com/#/school-management-software</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://www.globalinfosofts.com/#/digital-marketing</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://www.globalinfosofts.com/#/tech-support</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://www.globalinfosofts.com/#/products</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
   </url>
   <url>
     <loc>https://www.globalinfosofts.com/#/industries</loc>
@@ -35,17 +75,17 @@
   <url>
     <loc>https://www.globalinfosofts.com/#/portfolio</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.globalinfosofts.com/#/blog</loc>
     <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://www.globalinfosofts.com/#/careers</loc>
     <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.globalinfosofts.com/#/support</loc>

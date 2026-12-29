@@ -34,9 +34,12 @@ export const Footer: React.FC = () => {
                 Global Infosoft
               </span>
             </div>
-            <p className="text-sm text-light-on-primary-container/80 leading-relaxed">
-              Practical software development, HRM &amp; payroll platforms, business management
-              systems, digital marketing, and reliable online technical support.
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-dark-secondary mb-2">
+              Innovating Digital Future
+            </p>
+            <p className="text-sm text-light-on-primary-container/85 leading-relaxed">
+              ISO 9001, 27001 &amp; 20000-1 certified software development, websites, eCommerce,
+              CRM/ERP, school software, SEO, and remote IT support from Jamshedpur, India.
             </p>
           </div>
 
@@ -144,73 +147,82 @@ export const Footer: React.FC = () => {
             </ul>
           </div>
 
-          {/* Software Products */}
+          {/* SEO Service Landing Pages */}
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-dark-secondary mb-4">
-              Software Products
+              Core Services
             </h3>
             <ul className="space-y-2.5 text-sm text-light-on-primary-container/85">
               <li>
                 <a
-                  href="#/products#hrm-payroll"
-                  onClick={go('products', 'hrm-payroll')}
+                  href="#/website-development"
+                  onClick={go('website-development')}
                   className="hover:text-white transition-colors"
                 >
-                  HRM &amp; Payroll Software
+                  Website Development
                 </a>
               </li>
               <li>
                 <a
-                  href="#/products#school"
-                  onClick={go('products', 'school')}
+                  href="#/custom-software-development"
+                  onClick={go('custom-software-development')}
                   className="hover:text-white transition-colors"
                 >
-                  School Management
+                  Custom Software Development
                 </a>
               </li>
               <li>
                 <a
-                  href="#/products#hotel"
-                  onClick={go('products', 'hotel')}
+                  href="#/crm-erp-development"
+                  onClick={go('crm-erp-development')}
                   className="hover:text-white transition-colors"
                 >
-                  Hotel Management
+                  CRM &amp; ERP Development
                 </a>
               </li>
               <li>
                 <a
-                  href="#/products#warehouse"
-                  onClick={go('products', 'warehouse')}
+                  href="#/ecommerce-development"
+                  onClick={go('ecommerce-development')}
                   className="hover:text-white transition-colors"
                 >
-                  Warehouse Management
+                  E-commerce Development
                 </a>
               </li>
               <li>
                 <a
-                  href="#/products#parking"
-                  onClick={go('products', 'parking')}
+                  href="#/mobile-app-development"
+                  onClick={go('mobile-app-development')}
                   className="hover:text-white transition-colors"
                 >
-                  Parking Management
+                  Mobile App Development
                 </a>
               </li>
               <li>
                 <a
-                  href="#/products#travel"
-                  onClick={go('products', 'travel')}
+                  href="#/school-management-software"
+                  onClick={go('school-management-software')}
                   className="hover:text-white transition-colors"
                 >
-                  Travel Management
+                  School Management Software
                 </a>
               </li>
               <li>
                 <a
-                  href="#/products#restaurant"
-                  onClick={go('products', 'restaurant')}
+                  href="#/digital-marketing"
+                  onClick={go('digital-marketing')}
                   className="hover:text-white transition-colors"
                 >
-                  Restaurant Management
+                  Digital Marketing &amp; SEO
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#/tech-support"
+                  onClick={go('tech-support')}
+                  className="hover:text-white transition-colors"
+                >
+                  Remote IT Support
                 </a>
               </li>
             </ul>
@@ -259,14 +271,21 @@ export const Footer: React.FC = () => {
           </div>
         </div>
 
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-light-on-primary-container/70">
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-light-on-primary-container/75">
           <p>
             © 2026 Global Infosoft. All rights reserved.{' '}
-            <span className="text-light-on-primary-container/55">
-              Serving India • USA • Canada • UK (London) • UAE
+            <span className="text-light-on-primary-container/60">
+              Serving India • UK • USA • Canada • Australia • Europe
             </span>
           </p>
           <div className="flex items-center gap-6">
+            <a
+              href="#home#home-faqs"
+              onClick={go('home', 'home-faqs')}
+              className="hover:text-white transition-colors"
+            >
+              FAQs
+            </a>
             <a
               href="#/contact#privacy"
               onClick={go('contact', 'privacy')}
@@ -279,7 +298,7 @@ export const Footer: React.FC = () => {
               onClick={go('contact', 'terms')}
               className="hover:text-white transition-colors"
             >
-              Terms of Service
+              Terms &amp; Conditions
             </a>
           </div>
         </div>

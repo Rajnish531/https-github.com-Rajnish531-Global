@@ -32,11 +32,11 @@ export const PortfolioPage: React.FC = () => {
               Portfolio
             </p>
             <h1 className="font-headline font-semibold text-3xl sm:text-display-md text-light-primary mb-4">
-              {override?.title || 'Selected Project Categories & Case Study Slots'}
+              {override?.title || 'Demonstration Showcases & Solution Architectures'}
             </h1>
             <p className="text-base sm:text-body-lg text-light-on-surface-variant leading-relaxed">
               {override?.subtitle ||
-                'Placeholder slots structured across websites, ecommerce, custom software, ERP/CRM, mobile apps, and business suite rollouts. New entries added in the Admin Panel appear here immediately.'}
+                'Clearly labeled demonstration projects illustrating how Global Infosoft designs websites, e-commerce checkout, custom software, CRM/ERP workflows, mobile concepts, and biometric HRM systems. Verified client case studies added in the Admin Panel appear here automatically.'}
             </p>
           </div>
 

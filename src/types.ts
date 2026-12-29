@@ -10,7 +10,15 @@ export type PageRoute =
   | 'support'
   | 'payments'
   | 'careers'
-  | 'admin';
+  | 'admin'
+  | 'website-development'
+  | 'custom-software-development'
+  | 'crm-erp-development'
+  | 'ecommerce-development'
+  | 'mobile-app-development'
+  | 'school-management-software'
+  | 'digital-marketing'
+  | 'tech-support';
 
 export type ContactChannel = 'Email' | 'WhatsApp' | 'Video Call';
 

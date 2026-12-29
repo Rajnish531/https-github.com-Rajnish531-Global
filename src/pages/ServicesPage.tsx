@@ -153,7 +153,7 @@ export const ServicesPage: React.FC = () => {
                     </div>
                     <button
                       type="button"
-                      onClick={() => openDemoModal(svc.title)}
+                      onClick={() => navigate(svc.targetRoute, svc.targetAnchor)}
                       className="relative z-10 mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-light-secondary hover:text-light-primary transition-colors self-start"
                     >
                       <span>{svc.ctaLabel}</span>
@@ -248,9 +248,7 @@ export const ServicesPage: React.FC = () => {
                     </div>
                     <button
                       type="button"
-                      onClick={() =>
-                        svc.group === 'support' ? navigate('support') : openDemoModal(svc.title)
-                      }
+                      onClick={() => navigate(svc.targetRoute, svc.targetAnchor)}
                       className={`relative z-10 mt-6 inline-flex items-center gap-1.5 text-xs font-bold self-start transition-colors ${
                         svc.group === 'support'
                           ? 'text-dark-secondary hover:text-white'

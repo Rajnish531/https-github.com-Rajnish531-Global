@@ -48,6 +48,17 @@ function handleAiError(res: express.Response, err: unknown, fallbackMessage: str
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
+
+  // Baseline security headers
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  });
+
   app.use(express.json({ limit: '6mb' }));
 
   app.get('/api/health', (_req, res) => {
@@ -60,6 +71,88 @@ async function startServer() {
       payuConfigured: Boolean(process.env.PAYU_MERCHANT_KEY && process.env.PAYU_MERCHANT_SALT),
       paypalConfigured: Boolean(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET),
     });
+  });
+
+  // Lead-generation enquiry endpoint with validation, honeypot spam protection & rate limit
+  const enquiryHits = new Map<string, { count: number; resetAt: number }>();
+  const recentEnquiries: Array<{
+    referenceId: string;
+    name: string;
+    contact: string;
+    service: string;
+    message: string;
+    country?: string;
+    sourcePage?: string;
+    receivedAt: string;
+  }> = [];
+
+  app.post('/api/enquiries', (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    // Honeypot trap: bots often populate hidden "website" fields
+    if (String(body.website || '').trim().length > 0) {
+      res.status(400).json({ ok: false, error: 'Submission rejected.' });
+      return;
+    }
+
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
+      .split(',')[0]
+      .trim();
+    const now = Date.now();
+    const bucket = enquiryHits.get(ip);
+    if (!bucket || now > bucket.resetAt) {
+      enquiryHits.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
+    } else if (bucket.count >= 12) {
+      res.status(429).json({
+        ok: false,
+        error: 'Too many enquiries submitted recently. Please try again in a few minutes.',
+      });
+      return;
+    } else {
+      bucket.count += 1;
+    }
+
+    const name = String(body.name || '').trim().slice(0, 120);
+    const contact = String(body.contact || body.email || '').trim().slice(0, 160);
+    const service = String(body.service || 'General Enquiry').trim().slice(0, 120);
+    const message = String(body.message || '').trim().slice(0, 2000);
+    const country = String(body.country || '').trim().slice(0, 80);
+    const sourcePage = String(body.sourcePage || '').trim().slice(0, 160);
+
+    if (name.length < 2) {
+      res.status(400).json({ ok: false, error: 'Please enter your full name.' });
+      return;
+    }
+    const looksLikeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact);
+    const looksLikePhone = /[0-9]{7,}/.test(contact.replace(/[\s()+-]/g, ''));
+    if (!looksLikeEmail && !looksLikePhone) {
+      res.status(400).json({
+        ok: false,
+        error: 'Please enter a valid email address or WhatsApp phone number.',
+      });
+      return;
+    }
+    if (message.length < 10) {
+      res.status(400).json({
+        ok: false,
+        error: 'Please share a brief description of your project (at least 10 characters).',
+      });
+      return;
+    }
+
+    const referenceId = `GI-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    recentEnquiries.unshift({
+      referenceId,
+      name,
+      contact,
+      service,
+      message,
+      country,
+      sourcePage,
+      receivedAt: new Date().toISOString(),
+    });
+    if (recentEnquiries.length > 200) recentEnquiries.pop();
+
+    res.status(201).json({ ok: true, referenceId });
   });
 
   // 1. AI Content & Blog Writer
@@ -258,8 +351,15 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else if (fs.existsSync(distDir)) {
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        maxAge: '365d',
+        immutable: true,
+        index: false,
+      })
+    );
     app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

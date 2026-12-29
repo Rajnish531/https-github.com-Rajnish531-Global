@@ -8,6 +8,7 @@ import type {
   SiteSettings,
   SupportTicket,
 } from '../types';
+import { SEO_BLOG_ARTICLES } from './seoBlogArticles';
 
 export const IMAGES = {
   logo: '/assets/aistudio/file_8e337cb6.png',
@@ -58,16 +59,17 @@ export const NAV_LINKS: { route: PageRoute; label: string }[] = [
 ];
 
 export const DEFAULT_SETTINGS: SiteSettings = {
-  email: '[contact@globalinfosoft.com]',
-  supportEmail: '[support@globalinfosoft.com]',
-  phone: '[Phone Number Placeholder]',
-  supportPhone: '[Support Phone Placeholder]',
-  whatsapp: '[WhatsApp Number Placeholder]',
-  videoCallLink: '[Google Meet / Zoom Booking Link]',
-  address: '[Office Address Placeholder]',
-  supportHours: '[Support Hours Placeholder]',
-  founded: '[Year Founded Placeholder]',
-  leadership: '[Founder / Leadership Name Placeholder]',
+  email: 'info@globalinfosofts.com',
+  supportEmail: 'info@globalinfosofts.com',
+  phone: '[Add Verified Business Phone in Admin]',
+  supportPhone: '[Add Verified Support Phone in Admin]',
+  whatsapp: '[Add Verified WhatsApp Number in Admin]',
+  videoCallLink: '[Add Google Meet / Zoom Booking Link]',
+  address:
+    '2nd Floor, House No 7, Dayal Apartment, Dimna Main Road, Sankosai, Jamshedpur, East Singhbhum, Jharkhand 831018, India',
+  supportHours: '[Add Verified Working Hours in Admin]',
+  founded: '[Add Year Founded in Admin]',
+  leadership: '[Add Leadership Details in Admin]',
 };
 
 export interface ServiceItem {
@@ -95,8 +97,8 @@ export const ALL_SERVICES: ServiceItem[] = [
       'Responsive corporate websites, landing pages, and content portals designed for clear messaging and fast performance across desktop and mobile.',
     iconName: 'globe',
     bgImage: IMAGES.serviceWebsiteDev,
-    ctaLabel: 'Request Proposal',
-    targetRoute: 'contact',
+    ctaLabel: 'Explore Service',
+    targetRoute: 'website-development',
   },
   {
     id: 'ecommerce-dev',
@@ -108,8 +110,8 @@ export const ALL_SERVICES: ServiceItem[] = [
       'Online storefronts with organized product catalogs, cart and payment flows, inventory tracking, and order notifications.',
     iconName: 'shopping-cart',
     bgImage: IMAGES.serviceEcommerce,
-    ctaLabel: 'Request Proposal',
-    targetRoute: 'contact',
+    ctaLabel: 'Explore Service',
+    targetRoute: 'ecommerce-development',
   },
   {
     id: 'custom-dev',
@@ -121,8 +123,8 @@ export const ALL_SERVICES: ServiceItem[] = [
       "Purpose-built web and desktop software engineered around your company's internal workflows, permissions, and reporting.",
     iconName: 'code',
     bgImage: IMAGES.solutionCustomDev,
-    ctaLabel: 'Request Proposal',
-    targetRoute: 'contact',
+    ctaLabel: 'Explore Service',
+    targetRoute: 'custom-software-development',
   },
   {
     id: 'crm-dev',
@@ -134,8 +136,8 @@ export const ALL_SERVICES: ServiceItem[] = [
       'Centralized customer and lead management systems to track enquiries, follow-ups, quotations, and sales team activity.',
     iconName: 'network',
     bgImage: IMAGES.serviceCrm,
-    ctaLabel: 'Request Proposal',
-    targetRoute: 'contact',
+    ctaLabel: 'Explore Service',
+    targetRoute: 'crm-erp-development',
   },
   {
     id: 'erp-dev',
@@ -147,8 +149,8 @@ export const ALL_SERVICES: ServiceItem[] = [
       'Unified enterprise resource planning linking purchasing, inventory, billing, HR, and operational reporting.',
     iconName: 'landmark',
     bgImage: IMAGES.serviceErp,
-    ctaLabel: 'Request Proposal',
-    targetRoute: 'contact',
+    ctaLabel: 'Explore Service',
+    targetRoute: 'crm-erp-development',
   },
   {
     id: 'mobile-dev',
@@ -160,8 +162,8 @@ export const ALL_SERVICES: ServiceItem[] = [
       'Android and iOS mobile apps for customer service, field operations, attendance check-ins, and business dashboards.',
     iconName: 'smartphone',
     bgImage: IMAGES.serviceMobileApp,
-    ctaLabel: 'Request Proposal',
-    targetRoute: 'contact',
+    ctaLabel: 'Explore Service',
+    targetRoute: 'mobile-app-development',
   },
   {
     id: 'digital-marketing',
@@ -174,8 +176,8 @@ export const ALL_SERVICES: ServiceItem[] = [
       'Structured online campaigns, social media management, and audience targeting focused on measurable business enquiries.',
     iconName: 'megaphone',
     bgImage: IMAGES.serviceDigitalMarketing,
-    ctaLabel: 'Discuss Campaigns',
-    targetRoute: 'contact',
+    ctaLabel: 'Explore Service',
+    targetRoute: 'digital-marketing',
   },
   {
     id: 'seo',
@@ -188,8 +190,8 @@ export const ALL_SERVICES: ServiceItem[] = [
       'Technical site audits, keyword structure, and content improvements to help customers find your business organically.',
     iconName: 'search',
     bgImage: IMAGES.serviceSeo,
-    ctaLabel: 'Discuss SEO',
-    targetRoute: 'contact',
+    ctaLabel: 'Explore Service',
+    targetRoute: 'digital-marketing',
   },
   {
     id: 'tech-support',
@@ -203,7 +205,7 @@ export const ALL_SERVICES: ServiceItem[] = [
     iconName: 'headset',
     bgImage: IMAGES.serviceTechSupport,
     ctaLabel: 'Explore Support',
-    targetRoute: 'support',
+    targetRoute: 'tech-support',
   },
   {
     id: 'school-sw',
@@ -215,9 +217,8 @@ export const ALL_SERVICES: ServiceItem[] = [
       'Student admissions, attendance, fee billing, exams, and administrative reporting.',
     iconName: 'graduation-cap',
     bgImage: IMAGES.industryEducation,
-    ctaLabel: 'View Product Details',
-    targetRoute: 'products',
-    targetAnchor: 'school',
+    ctaLabel: 'View Software Details',
+    targetRoute: 'school-management-software',
   },
   {
     id: 'hotel-sw',
@@ -591,170 +592,72 @@ export const INITIAL_PORTFOLIO: PortfolioItem[] = [
   {
     id: 'pf-web',
     category: 'web',
-    kicker: 'Website Projects',
-    title: '[Website Project Title Placeholder]',
+    kicker: 'Demonstration Showcase • Web / SEO',
+    title: 'Corporate Service Portal & Lead Engine',
     description:
-      '[Replace with verified corporate website screenshot, client industry, responsive layout scope, and enquiry conversion summary.]',
-    tag: 'Web / SEO',
+      'Objective: Organize multiple IT services into crawlable landing pages. Solution: Responsive React/TypeScript frontend, FAQ schema, validated enquiry forms, and admin CMS controls.',
+    tag: 'Demo • Web / SEO',
     image: IMAGES.heroWorkplace,
-    imageAlt: 'Corporate website project showcase preview',
+    imageAlt: 'Corporate website and service landing portal demonstration',
   },
   {
     id: 'pf-ecom',
     category: 'web',
-    kicker: 'Ecommerce Projects',
-    title: '[Ecommerce Store Title Placeholder]',
+    kicker: 'Demonstration Showcase • E-commerce',
+    title: 'Online Store & Multi-Gateway Checkout',
     description:
-      '[Replace with verified online store screenshot, product catalog structure, payment gateway, and order tracking integration notes.]',
-    tag: 'Ecommerce',
+      'Objective: Simplify digital billing for licenses and retail catalogs. Solution: Product tiers with Cashfree, PayU, and PayPal checkout workflows, receipt IDs, and CSV reporting.',
+    tag: 'Demo • E-commerce',
     image: IMAGES.aboutCollaboration,
-    imageAlt: 'Ecommerce storefront project showcase preview',
+    imageAlt: 'E-commerce catalog and payment gateway workflow demonstration',
   },
   {
     id: 'pf-custom',
     category: 'custom',
-    kicker: 'Custom Software',
-    title: '[Custom Application Title Placeholder]',
+    kicker: 'Demonstration Showcase • Custom Software',
+    title: 'Multi-Role Admin & CMS Platform',
     description:
-      '[Replace with verified bespoke web or desktop application details, user permissions, and operational workflow goals.]',
-    tag: 'Custom App',
+      'Objective: Replace scattered spreadsheets with one secure web console. Solution: Role-based dashboard covering enquiries, page visibility, blog SEO editing, media library, and hiring.',
+    tag: 'Demo • Custom App',
     image: IMAGES.solutionCustomDev,
-    imageAlt: 'Custom software engineering project preview',
+    imageAlt: 'Custom web application and internal admin console demonstration',
   },
   {
     id: 'pf-crm',
     category: 'custom',
-    kicker: 'CRM & ERP Solutions',
-    title: '[CRM / ERP Deployment Placeholder]',
+    kicker: 'Demonstration Showcase • CRM & ERP',
+    title: 'SME Lead Pipeline & Service Desk Suite',
     description:
-      '[Replace with verified CRM or ERP implementation overview, connected departments, and reporting dashboards.]',
-    tag: 'CRM / ERP',
+      'Objective: Prevent missed sales follow-ups and untracked tickets. Solution: Centralized enquiry status tracking, urgency-tagged support desk, and exportable operational summaries.',
+    tag: 'Demo • CRM / ERP',
     image: IMAGES.industryCorporate,
-    imageAlt: 'CRM and ERP deployment preview',
+    imageAlt: 'CRM pipeline and enterprise resource planning demonstration',
   },
   {
     id: 'pf-mobile',
     category: 'apps',
-    kicker: 'Mobile Applications',
-    title: '[Mobile App Project Placeholder]',
+    kicker: 'Demonstration Showcase • Mobile',
+    title: 'Field Workforce & Booking Companion',
     description:
-      '[Replace with verified Android and iOS app screens, target users, field check-in features, and core functionality.]',
-    tag: 'Android / iOS',
+      'Objective: Keep remote staff synced with office schedules. Solution: Mobile-first REST API concept for attendance check-ins, assigned tasks, leave requests, and push alerts.',
+    tag: 'Demo • Android / iOS',
     image: IMAGES.aboutOfficeTeam,
-    imageAlt: 'Mobile application development preview',
+    imageAlt: 'Mobile workforce companion application demonstration',
   },
   {
     id: 'pf-suite',
     category: 'apps',
-    kicker: 'Business Software',
-    title: '[Business Software Rollout Placeholder]',
+    kicker: 'Demonstration Showcase • HRM & Biometrics',
+    title: 'Biometric Attendance & Payroll Architecture',
     description:
-      '[Replace with verified HRM & Payroll, School, Hotel, or Warehouse software deployment example and biometric hardware setup.]',
-    tag: 'HRM / Suite',
+      'Objective: Eliminate manual timesheet reconciliation. Solution: Fingerprint, face-recognition, and card-based punch integration linked to shift policies, leave records, and payroll exports.',
+    tag: 'Demo • HRM / Suite',
     image: IMAGES.solutionAttendance,
-    imageAlt: 'HRM and biometric attendance software rollout',
+    imageAlt: 'Biometric attendance and payroll management software demonstration',
   },
 ];
 
-export const INITIAL_BLOG_ARTICLES: BlogArticle[] = [
-  {
-    id: 'blog-featured',
-    topic: 'hrm',
-    featured: true,
-    date: '18 Dec 2026',
-    categoryLabel: 'HRM & Payroll',
-    title: 'Connecting Biometric Attendance Directly to Monthly Payroll',
-    excerpt:
-      'How integrating fingerprint, face recognition, and card-based terminals removes manual timesheet errors for HR teams, speeds up month-end salary processing, and gives managers clear daily in/out visibility.',
-    image: IMAGES.solutionAttendance,
-    imageAlt: 'Biometric attendance device synced with payroll',
-    ctaLabel: 'Explore HRM & Payroll →',
-    targetRoute: 'products',
-    targetAnchor: 'hrm-payroll',
-  },
-  {
-    id: 'blog-1',
-    topic: 'software',
-    date: '11 Dec 2026',
-    categoryLabel: 'CRM & ERP',
-    title: 'When to Choose Custom Software Over Off-the-Shelf Tools',
-    excerpt:
-      'Practical signs your growing business needs tailored CRM, ERP, or industry-specific automation instead of disconnected spreadsheets.',
-    image: IMAGES.blogTechnology,
-    imageAlt: 'Evaluating custom software versus off-the-shelf tools',
-    ctaLabel: 'Read More →',
-    targetRoute: 'services',
-    targetAnchor: 'custom-dev',
-  },
-  {
-    id: 'blog-2',
-    topic: 'digital',
-    date: '04 Dec 2026',
-    categoryLabel: 'Digital & SEO',
-    title: 'Building an Ecommerce & SEO Foundation That Converts',
-    excerpt:
-      'Simple technical and content habits that help business websites and online stores attract steady organic enquiries.',
-    image: IMAGES.aboutCollaboration,
-    imageAlt: 'Building an ecommerce and SEO foundation',
-    ctaLabel: 'Read More →',
-    targetRoute: 'services',
-    targetAnchor: 'seo',
-  },
-  {
-    id: 'blog-3',
-    topic: 'support',
-    date: '27 Nov 2026',
-    categoryLabel: 'IT Support',
-    title: 'Why Routine Software Maintenance Prevents Costly Downtime',
-    excerpt:
-      'Scheduled backups, attendance device health checks, and timely software updates keep daily operations running smoothly.',
-    image: IMAGES.onlineTechSupport,
-    imageAlt: 'Proactive online technical support and system maintenance',
-    ctaLabel: 'Explore Support →',
-    targetRoute: 'support',
-  },
-  {
-    id: 'blog-4',
-    topic: 'software',
-    date: '19 Nov 2026',
-    categoryLabel: 'Operations',
-    title: 'Simplifying Stock Movement & Dispatch Logs in Warehouses',
-    excerpt:
-      'How structured warehouse management software gives operations teams clear visibility into stock levels and daily dispatches.',
-    image: IMAGES.industryWarehouse,
-    imageAlt: 'Warehouse inventory tracking software',
-    ctaLabel: 'Warehouse Software →',
-    targetRoute: 'products',
-    targetAnchor: 'warehouse',
-  },
-  {
-    id: 'blog-5',
-    topic: 'hrm',
-    date: '10 Nov 2026',
-    categoryLabel: 'HRM & Payroll',
-    title: 'Managing Rotating Shifts Across Multiple Branches',
-    excerpt:
-      'Configuring leave policies, late-arrival rules, and centralized attendance reports for multi-location teams.',
-    image: IMAGES.industryManufacturing,
-    imageAlt: 'Multi-shift attendance tracking for factories',
-    ctaLabel: 'View HRM Suite →',
-    targetRoute: 'products',
-    targetAnchor: 'hrm-payroll',
-  },
-  {
-    id: 'blog-6',
-    topic: 'digital',
-    date: '02 Nov 2026',
-    categoryLabel: 'Business Software',
-    title: 'Moving School & Hospitality Records to One Central System',
-    excerpt:
-      'Replacing paper registers with clean digital workflows for admissions, room bookings, billing, and daily reporting.',
-    image: IMAGES.industryEducation,
-    imageAlt: 'Digital portals for schools and institutions',
-    ctaLabel: 'View All Products →',
-    targetRoute: 'products',
-  },
-];
+export const INITIAL_BLOG_ARTICLES: BlogArticle[] = SEO_BLOG_ARTICLES;
 
 export const INITIAL_ENQUIRIES: EnquiryItem[] = [
   {
@@ -897,13 +800,13 @@ export const SELECTABLE_SERVICES = [
 ];
 
 export const DEFAULT_SEO: SeoSettings = {
-  siteTitle: 'Global Infosoft – Software, HRM & IT Solutions Worldwide',
+  siteTitle: 'Global Infosoft – Website & Custom Software Development Company',
   siteDescription:
-    'Custom software, websites, HRM & payroll, ERP, CRM, SEO, and online IT support serving India, USA, Canada, UK, and UAE. Get instant contact today.',
+    'Global Infosoft builds professional websites, eCommerce platforms, custom CRM/ERP software, school management systems, SEO, and remote IT support from Jamshedpur, India for clients worldwide.',
   keywords:
-    'Global Infosoft, custom software development, website development, ecommerce, HRM payroll, biometric attendance, ERP, CRM, mobile apps, digital marketing, SEO, online technical support, India, USA, Canada, UK, London, UAE, Dubai',
-  targetCountries: ['India', 'United States', 'Canada', 'United Kingdom (London)', 'UAE (Dubai)'],
-  twitterHandle: '@globalinfosoft',
+    'Website Development Company in Jamshedpur, Software Development Company in Jamshedpur, Custom Software Development Company India, CRM Software Development Company India, ERP Software Development Company India, School Management Software India, Laravel Development Company India, E-commerce Development Company, Remote IT Support Services',
+  targetCountries: ['India', 'United Kingdom', 'United States', 'Canada', 'Australia', 'Europe'],
+  twitterHandle: '',
 };
 
 export const PAGE_SEO_MAP: Record<PageRoute, { title: string; description: string }> = {
@@ -912,54 +815,94 @@ export const PAGE_SEO_MAP: Record<PageRoute, { title: string; description: strin
     description: DEFAULT_SEO.siteDescription,
   },
   about: {
-    title: 'About Global Infosoft – Software & IT Partner',
+    title: 'About Global Infosoft – ISO Certified Software & IT Partner',
     description:
-      'Learn about Global Infosoft, our engineering mission, practical delivery approach, and global software support across India, USA, Canada, UK, and UAE.',
+      'ISO 9001:2015, ISO 27001:2022, and ISO 20000-1:2018 certified software development company in Jamshedpur, India serving domestic and international businesses.',
   },
   services: {
-    title: '15 IT & Software Services – Global Infosoft',
+    title: 'IT & Software Development Services – Global Infosoft',
     description:
-      'Explore website, ecommerce, custom software, ERP, CRM, mobile app development, digital marketing, SEO, and remote IT support from Global Infosoft.',
+      'Explore website, e-commerce, custom software, CRM/ERP, mobile app development, school software, digital marketing, SEO, and remote IT support.',
   },
   products: {
     title: 'HRM, Payroll & Business Software – Global Infosoft',
     description:
-      'Deploy ready-to-use HRM & payroll with biometrics plus school, hotel, warehouse, parking, travel, and restaurant management software worldwide.',
+      'Deploy HRM & payroll with biometrics plus school, hotel, warehouse, parking, travel, and restaurant management software worldwide.',
   },
   industries: {
-    title: '9 Industries Served – Global Infosoft Solutions',
+    title: 'Industries Served – Global Infosoft Solutions',
     description:
-      'See how Global Infosoft serves education, hospitality, manufacturing, healthcare, logistics, corporate, retail, restaurant, and travel businesses.',
+      'See how Global Infosoft supports education, hospitality, manufacturing, healthcare, logistics, corporate, retail, restaurant, and travel businesses.',
   },
   portfolio: {
-    title: 'Project Portfolio & Case Studies – Global Infosoft',
+    title: 'Portfolio & Demonstration Showcases – Global Infosoft',
     description:
-      'Review website, ecommerce, custom software, ERP, CRM, mobile app, and HRM & payroll rollouts delivered by Global Infosoft across global markets.',
+      'Explore clearly labeled demonstration showcases covering corporate websites, e-commerce checkout, custom software, CRM/ERP, mobile, and HRM solutions.',
   },
   blog: {
-    title: 'Tech Blog & Software Insights – Global Infosoft',
+    title: 'Software, SEO & IT Insights Blog – Global Infosoft',
     description:
-      'Practical guides on biometric HRM & payroll, custom ERP/CRM strategy, ecommerce SEO, warehouse tracking, and proactive IT maintenance.',
+      'Read 10 original guides on website development cost in India, Laravel vs WordPress, custom CRM/ERP, school software, e-commerce, automation, and security.',
   },
   contact: {
-    title: 'Contact Global Infosoft – Get Instant Contact',
+    title: 'Contact Global Infosoft – Get a Free Project Estimate',
     description:
-      'Reach Global Infosoft via email, WhatsApp, or video call for custom software, HRM, SEO, and technical support across India, USA, Canada, UK, and UAE.',
+      'Contact Global Infosoft at info@globalinfosofts.com for websites, custom software, CRM/ERP, SEO, and remote IT support from Jamshedpur, India.',
   },
   support: {
     title: 'Online Technical Support Desk – Global Infosoft',
     description:
-      'Fast remote troubleshooting, biometric device sync, updates, backups, and ongoing maintenance plans. Submit a support ticket with live tracking.',
+      'ISO 20000-1 aligned remote troubleshooting, SSL & backup checks, biometric device sync, and ongoing maintenance tickets.',
   },
   payments: {
     title: 'Online Payment Gateway – Global Infosoft',
     description:
-      'Pay securely for Global Infosoft software licenses, technical support plans, or project invoices with instant receipt reference confirmation.',
+      'Pay securely for Global Infosoft software licenses, technical support plans, or project invoices using Cashfree, PayU, PayPal, or direct transfer.',
   },
   careers: {
-    title: 'Careers at Global Infosoft – Join Our Global Team',
+    title: 'Careers at Global Infosoft – Join Our Team',
     description:
-      'Explore open roles in software engineering, UI/UX design, SEO, digital marketing, technical support, and business development at Global Infosoft.',
+      'Explore open roles in software engineering, design, SEO, digital marketing, technical support, and business growth. Upload your resume directly.',
+  },
+  'website-development': {
+    title: 'Website Development Company in Jamshedpur & India | Global Infosoft',
+    description:
+      'Professional business website development in Jamshedpur, India for global SMEs. Fast, mobile-responsive, SEO-ready corporate sites built to generate enquiries.',
+  },
+  'custom-software-development': {
+    title: 'Custom Software Development Company India | Global Infosoft',
+    description:
+      'ISO-certified custom software development company in Jamshedpur, India building secure web apps, internal automation tools, and Laravel/PHP systems.',
+  },
+  'crm-erp-development': {
+    title: 'CRM & ERP Software Development Company India | Global Infosoft',
+    description:
+      'Custom CRM and ERP software development in India for SMEs, distributors, and manufacturers. Unify sales leads, inventory, purchasing, HRM, and reporting.',
+  },
+  'ecommerce-development': {
+    title: 'E-commerce Development Company | Online Stores | Global Infosoft',
+    description:
+      'Custom e-commerce website development with product catalogs, Cashfree, PayU & PayPal payment integration, inventory management, and technical SEO.',
+  },
+  'mobile-app-development': {
+    title: 'Mobile App Development Services | Android & iOS | Global Infosoft',
+    description:
+      'Practical Android and iOS mobile app development for field teams, customer bookings, attendance check-ins, and business dashboards connected to your backend.',
+  },
+  'school-management-software': {
+    title: 'School Management Software India | Global Infosoft',
+    description:
+      'Complete school management software in India for admissions, student records, attendance, fee collection, examinations, staff payroll, and parent alerts.',
+  },
+  'digital-marketing': {
+    title: 'Digital Marketing & SEO Services India | Global Infosoft',
+    description:
+      'Ethical technical SEO, local search optimization, content marketing, and targeted digital campaigns built to attract qualified business enquiries worldwide.',
+  },
+  'tech-support': {
+    title: 'Remote IT Support Services | Online Tech Support | Global Infosoft',
+    description:
+      'ISO 20000-1:2018 certified remote IT support and online technical assistance for websites, servers, custom software, biometric devices, and backups worldwide.',
   },
   admin: {
     title: 'Admin Console – Global Infosoft',

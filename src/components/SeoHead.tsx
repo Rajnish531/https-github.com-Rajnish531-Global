@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { SERVICE_LANDING_DATA, SERVICE_LANDING_ROUTES, type ServiceLandingRoute } from '../data/serviceLandingData';
 import { PAGE_SEO_MAP } from '../data/siteData';
 
 function setMeta(attr: 'name' | 'property', key: string, content: string): void {
@@ -20,6 +21,22 @@ function setCanonical(href: string): void {
     document.head.appendChild(link);
   }
   link.setAttribute('href', href);
+}
+
+function setDynamicJsonLd(payload: Record<string, unknown> | null): void {
+  const id = 'gi-jsonld-dynamic';
+  let script = document.getElementById(id) as HTMLScriptElement | null;
+  if (!payload) {
+    if (script) script.remove();
+    return;
+  }
+  if (!script) {
+    script = document.createElement('script');
+    script.id = id;
+    script.type = 'application/ld+json';
+    document.head.appendChild(script);
+  }
+  script.textContent = JSON.stringify(payload);
 }
 
 export const SeoHead: React.FC = () => {
@@ -55,6 +72,56 @@ export const SeoHead: React.FC = () => {
     setMeta('property', 'og:url', canonicalUrl);
     setMeta('name', 'twitter:url', canonicalUrl);
     setCanonical(canonicalUrl);
+
+    if (route === 'admin' || route === 'home') {
+      setDynamicJsonLd(null);
+      return;
+    }
+
+    const isServiceLanding = SERVICE_LANDING_ROUTES.includes(route as ServiceLandingRoute);
+    if (isServiceLanding) {
+      const svc = SERVICE_LANDING_DATA[route as ServiceLandingRoute];
+      setDynamicJsonLd({
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: baseUrl },
+              { '@type': 'ListItem', position: 2, name: 'Services', item: `${baseUrl}#/services` },
+              { '@type': 'ListItem', position: 3, name: svc.name, item: canonicalUrl },
+            ],
+          },
+          {
+            '@type': 'Service',
+            name: svc.name,
+            serviceType: svc.serviceType,
+            description: svc.metaDescription,
+            url: canonicalUrl,
+            provider: { '@id': `${baseUrl}#organization` },
+            areaServed: ['India', 'United Kingdom', 'United States', 'Canada', 'Australia', 'Europe'],
+          },
+          {
+            '@type': 'FAQPage',
+            mainEntity: svc.faqs.map((faq) => ({
+              '@type': 'Question',
+              name: faq.question,
+              acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+            })),
+          },
+        ],
+      });
+      return;
+    }
+
+    setDynamicJsonLd({
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: baseUrl },
+        { '@type': 'ListItem', position: 2, name: title.split('–')[0].trim(), item: canonicalUrl },
+      ],
+    });
   }, [route, seo, pageOverrides]);
 
   return null;

@@ -4,6 +4,7 @@ import {
   CalendarClock,
   Check,
   CheckCircle2,
+  ChevronDown,
   Mail,
   MessageCircle,
   ShieldCheck,
@@ -151,6 +152,42 @@ const SECTION_ORDER_CLASSES = [
   'order-10',
 ];
 
+const HOME_TECHNOLOGIES = [
+  'React & TypeScript',
+  'Laravel & PHP',
+  'Node.js & Express',
+  'MySQL & PostgreSQL',
+  'WordPress CMS',
+  'Tailwind CSS',
+  'REST APIs & Webhooks',
+  'Biometric SDK Sync',
+  'Cashfree / PayU / PayPal',
+  'Linux & cPanel Hosting',
+];
+
+const HOME_FAQS = [
+  {
+    q: 'What types of businesses does Global Infosoft work with?',
+    a: 'We partner with SMEs, schools, hotels, manufacturers, logistics teams, and corporate organizations in Jamshedpur, across India, and internationally in the UK, USA, Canada, Australia, and Europe.',
+  },
+  {
+    q: 'Do you build custom CRM, ERP, and website solutions from scratch?',
+    a: 'Yes. We engineer responsive business websites, e-commerce platforms, custom CRM/ERP workflows, and school or HRM management software tailored to your actual team processes and permissions.',
+  },
+  {
+    q: 'Are your business certifications genuine and verifiable?',
+    a: 'Yes. Our verified ISO 9001:2015, ISO 27001:2022, and ISO 20000-1:2018 certificates issued by Anglia Compliance Group are published uncropped on our About Us page for inspection.',
+  },
+  {
+    q: 'How can we request a project estimate or talk to your team?',
+    a: 'Submit the enquiry form below with your required service and brief project details, email info@globalinfosofts.com, or click Talk to an Expert to choose your preferred contact channel.',
+  },
+  {
+    q: 'Do you provide ongoing maintenance and remote technical support after launch?',
+    a: 'Yes. We offer structured online technical support, SSL and backup checks, security updates, and biometric device troubleshooting through our Online Technical Support Desk.',
+  },
+];
+
 export const HomePage: React.FC = () => {
   const {
     navigate,
@@ -180,7 +217,12 @@ export const HomePage: React.FC = () => {
   const [enqService, setEnqService] = useState(SELECTABLE_SERVICES[0]);
   const [enqChannel, setEnqChannel] = useState<ContactChannel>('Email');
   const [enqMessage, setEnqMessage] = useState('');
+  const [enqHoneypot, setEnqHoneypot] = useState('');
+  const [enqError, setEnqError] = useState<string | null>(null);
+  const [enqSubmitting, setEnqSubmitting] = useState(false);
+  const [enqRefId, setEnqRefId] = useState<string | null>(null);
   const [enqSubmitted, setEnqSubmitted] = useState(false);
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
   const softwareServices = ALL_SERVICES.filter((s) => s.group === 'software');
   const marketingServices = ALL_SERVICES.filter((s) => s.group === 'marketing');
@@ -195,17 +237,68 @@ export const HomePage: React.FC = () => {
 
   const activeHrmData = HRM_TAB_DATA[hrmTab];
 
-  const handleEnquirySubmit = (e: React.FormEvent) => {
+  const handleEnquirySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setEnqError(null);
+
+    if (enqHoneypot.trim()) {
+      setEnqError('Submission rejected.');
+      return;
+    }
+    const cleanName = enqName.trim();
+    const cleanEmail = enqEmail.trim();
+    const cleanPhone = enqPhone.trim();
+    const cleanMsg = enqMessage.trim();
+    if (cleanName.length < 2) {
+      setEnqError('Please enter your full name.');
+      return;
+    }
+    if (!cleanEmail && !cleanPhone) {
+      setEnqError('Please provide an email address or WhatsApp number.');
+      return;
+    }
+    if (cleanMsg.length > 0 && cleanMsg.length < 10) {
+      setEnqError('Please share at least 10 characters about your project requirements.');
+      return;
+    }
+
+    setEnqSubmitting(true);
+    let referenceId: string | null = null;
+    try {
+      const resp = await fetch('/api/enquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: cleanName,
+          contact: cleanEmail || cleanPhone,
+          service: enqService,
+          message:
+            cleanMsg ||
+            `Enquiry for ${enqService} via ${enqChannel}${enqCompany ? ` (${enqCompany})` : ''}.`,
+          sourcePage: 'homepage',
+          website: enqHoneypot,
+        }),
+      });
+      if (resp.ok) {
+        const data = (await resp.json()) as { referenceId?: string };
+        referenceId = data.referenceId || null;
+      }
+    } catch {
+      // Static hosting fallback: still record enquiry in Admin Panel locally
+    } finally {
+      setEnqSubmitting(false);
+    }
+
     addEnquiry({
-      contact: enqName.trim(),
+      contact: cleanName,
       company: enqCompany.trim() || undefined,
-      email: enqEmail.trim(),
-      phone: enqPhone.trim(),
+      email: cleanEmail,
+      phone: cleanPhone,
       interest: enqService,
       channel: enqChannel,
-      details: enqMessage.trim() || undefined,
+      details: cleanMsg || undefined,
     });
+    setEnqRefId(referenceId);
     setEnqSubmitted(true);
     setEnqName('');
     setEnqCompany('');
@@ -223,14 +316,15 @@ export const HomePage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-6 space-y-6 animate-fade-up">
               <div className="inline-flex items-center gap-2 px-3 py-1 bg-light-secondary-container text-light-on-secondary-container text-xs font-bold uppercase tracking-wider rounded-[4px]">
-                Enterprise Software &amp; IT Partner
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>Innovating Digital Future • ISO Certified</span>
               </div>
-              <h1 className="font-headline font-semibold text-[36px] leading-[42px] sm:text-[48px] sm:leading-[54px] lg:text-display-lg text-light-primary tracking-tight">
-                {homeOverride?.title || 'Technology That Helps Your Business Grow.'}
+              <h1 className="font-headline font-semibold text-[34px] leading-[40px] sm:text-[46px] sm:leading-[52px] lg:text-[50px] lg:leading-[56px] text-light-primary tracking-tight">
+                {homeOverride?.title || 'Website & Custom Software Development for Growing Businesses.'}
               </h1>
               <p className="text-base sm:text-body-lg text-light-on-surface-variant max-w-xl leading-relaxed">
                 {homeOverride?.subtitle ||
-                  'Global Infosoft builds reliable websites, custom software, HRM & payroll suites, industry management systems, digital marketing campaigns, and responsive online technical support for growing organizations.'}
+                  'Global Infosoft builds professional business websites, eCommerce platforms and custom CRM/ERP software to help businesses improve operations, automate workflows and grow digitally.'}
               </p>
               <div className="flex flex-wrap items-center gap-3.5 pt-2">
                 <button
@@ -238,22 +332,28 @@ export const HomePage: React.FC = () => {
                   onClick={() =>
                     homeOverride?.primaryBtnRoute
                       ? navigate(homeOverride.primaryBtnRoute)
-                      : openDemoModal()
+                      : document
+                          .getElementById('home-enquiry-form')
+                          ?.scrollIntoView({ behavior: 'smooth' })
                   }
                   className="inline-flex items-center gap-2 px-6 py-3.5 bg-light-primary text-white text-sm font-semibold rounded-[4px] hover:bg-light-primary-container transition-colors"
                 >
-                  {homeOverride?.primaryBtnLabel || 'Get Instant Contact'}
+                  {homeOverride?.primaryBtnLabel || 'Get a Free Project Estimate'}
                   <ArrowRight className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate(homeOverride?.secondaryBtnRoute || 'services')}
+                  onClick={() =>
+                    homeOverride?.secondaryBtnRoute
+                      ? navigate(homeOverride.secondaryBtnRoute)
+                      : openDemoModal()
+                  }
                   className="inline-flex items-center px-6 py-3.5 bg-white border border-light-outline-variant text-light-primary text-sm font-semibold rounded-[4px] hover:bg-light-surface-container-low transition-colors"
                 >
-                  {homeOverride?.secondaryBtnLabel || 'Explore Services'}
+                  {homeOverride?.secondaryBtnLabel || 'Talk to an Expert'}
                 </button>
               </div>
-              <div className="pt-4 grid grid-cols-3 gap-6 border-t border-light-outline-variant/50 max-w-lg">
+              <div className="pt-4 grid grid-cols-3 gap-6 border-t border-light-outline-variant/60 max-w-lg">
                 <div>
                   <div className="font-headline font-bold text-2xl text-light-primary tabular-nums">
                     <AnimatedCounter target={15} suffix="+" />
@@ -268,11 +368,23 @@ export const HomePage: React.FC = () => {
                 </div>
                 <div>
                   <div className="font-headline font-bold text-2xl text-light-primary tabular-nums">
-                    <AnimatedCounter target={9} duration={1050} />
+                    <AnimatedCounter target={3} duration={900} />
                   </div>
-                  <div className="text-xs text-light-on-surface-variant">Industries Served</div>
+                  <div className="text-xs text-light-on-surface-variant">ISO Certifications</div>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={() => navigate('about', 'certifications')}
+                className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-light-secondary hover:text-light-primary transition-colors pt-1"
+              >
+                <span>Verified ISO 9001:2015</span>
+                <span aria-hidden="true">•</span>
+                <span>ISO 27001:2022</span>
+                <span aria-hidden="true">•</span>
+                <span>ISO 20000-1:2018</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
             </div>
 
             <div className="lg:col-span-6 relative animate-fade-up-delay">
@@ -440,7 +552,7 @@ export const HomePage: React.FC = () => {
                       </div>
                       <button
                         type="button"
-                        onClick={() => openDemoModal(svc.title)}
+                        onClick={() => navigate(svc.targetRoute, svc.targetAnchor)}
                         className="relative z-10 mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-light-secondary hover:text-light-primary transition-colors self-start"
                       >
                         <span>{svc.ctaLabel}</span>
@@ -486,7 +598,7 @@ export const HomePage: React.FC = () => {
                         </div>
                         <button
                           type="button"
-                          onClick={() => navigate('services', svc.id)}
+                          onClick={() => navigate(svc.targetRoute, svc.targetAnchor)}
                           className="relative z-10 mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-light-secondary hover:text-light-primary transition-colors self-start"
                         >
                           <span>{svc.ctaLabel}</span>
@@ -1015,7 +1127,7 @@ export const HomePage: React.FC = () => {
                 Our Portfolio
               </p>
               <h2 className="font-headline font-semibold text-3xl sm:text-headline-lg text-light-primary">
-                Project Showcase Slots Ready for Live Case Studies
+                Demonstration Showcases &amp; Solution Architectures
               </h2>
             </div>
             <button
@@ -1056,11 +1168,96 @@ export const HomePage: React.FC = () => {
               </div>
             ))}
           </div>
+
+          {/* Technologies & Honest Reviews Notice */}
+          <div className="mt-14 pt-12 border-t border-light-outline-variant/60 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-7">
+              <p className="text-xs font-bold uppercase tracking-wider text-light-secondary mb-2">
+                Technologies We Build With
+              </p>
+              <h3 className="font-headline font-semibold text-2xl text-light-primary mb-4">
+                Proven, Maintainable Engineering Stack
+              </h3>
+              <div className="flex flex-wrap gap-2.5">
+                {HOME_TECHNOLOGIES.map((tech) => (
+                  <span
+                    key={tech}
+                    className="px-3.5 py-2 rounded-[6px] bg-light-surface border border-light-outline-variant text-xs font-semibold text-light-on-surface"
+                  >
+                    {tech}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="lg:col-span-5 p-6 rounded-[10px] bg-light-surface border border-light-outline-variant">
+              <p className="text-xs font-bold uppercase tracking-wider text-light-secondary mb-2">
+                Client Feedback &amp; Transparency
+              </p>
+              <h3 className="font-headline font-semibold text-lg text-light-primary mb-2">
+                Verified Reviews Only
+              </h3>
+              <p className="text-xs text-light-on-surface-variant leading-relaxed mb-4">
+                Global Infosoft does not publish fabricated quotes or star ratings. Verified
+                client testimonials will be added here as written approvals are received. In the
+                meantime, inspect our three real ISO certificates on the About page.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('about', 'certifications')}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-light-primary hover:text-light-secondary transition-colors"
+              >
+                Inspect ISO 9001 · 27001 · 20000-1 Certificates
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* FAQs Accordion */}
+          <div id="home-faqs" className="mt-14 pt-12 border-t border-light-outline-variant/60">
+            <div className="max-w-2xl mb-8">
+              <p className="text-xs font-bold uppercase tracking-wider text-light-secondary mb-2">
+                Frequently Asked Questions
+              </p>
+              <h3 className="font-headline font-semibold text-2xl sm:text-headline-md text-light-primary">
+                Clear Answers Before You Start
+              </h3>
+            </div>
+            <div className="space-y-3 max-w-4xl">
+              {HOME_FAQS.map((faq, idx) => {
+                const isOpen = openFaqIdx === idx;
+                return (
+                  <div
+                    key={faq.q}
+                    className="rounded-[8px] bg-light-surface border border-light-outline-variant overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                      className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left text-sm font-semibold text-light-primary hover:bg-light-surface-container-low/60 transition-colors"
+                    >
+                      <span>{faq.q}</span>
+                      <ChevronDown
+                        className={`w-4 h-4 shrink-0 text-light-secondary transition-transform ${
+                          isOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                    {isOpen && (
+                      <div className="px-5 pb-4 pt-2 border-t border-light-outline-variant/50 text-sm text-light-on-surface-variant leading-relaxed">
+                        {faq.a}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </section>
 
       {/* 9. CLIENT ENQUIRY SECTION */}
-      <section id="home-enquiry" className={sectionCls('cta', 'py-16 lg:py-24 bg-light-surface')}>
+      <section id="home-enquiry-form" className={sectionCls('cta', 'py-16 lg:py-24 bg-light-surface')}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
             <div className="lg:col-span-5 space-y-6">
@@ -1130,6 +1327,11 @@ export const HomePage: React.FC = () => {
                       <CheckCircle2 className="w-7 h-7" />
                     </div>
                     <h3 className="text-2xl font-bold text-light-primary">Enquiry Submitted</h3>
+                    {enqRefId && (
+                      <p className="font-mono text-xs font-semibold text-light-secondary">
+                        Reference ID: {enqRefId}
+                      </p>
+                    )}
                     <p className="text-sm text-light-on-surface-variant max-w-md mx-auto">
                       Thank you for reaching out. Your enquiry has been logged in the Admin Panel
                       under <span className="font-semibold text-light-primary">{enqChannel}</span>{' '}
@@ -1145,6 +1347,27 @@ export const HomePage: React.FC = () => {
                   </div>
                 ) : (
                   <form onSubmit={handleEnquirySubmit} className="space-y-4">
+                    {/* Honeypot field to block automated spam bots */}
+                    <div aria-hidden="true" className="hidden">
+                      <label htmlFor="home-enq-website">Website</label>
+                      <input
+                        id="home-enq-website"
+                        name="website"
+                        type="text"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        value={enqHoneypot}
+                        onChange={(e) => setEnqHoneypot(e.target.value)}
+                      />
+                    </div>
+                    {enqError && (
+                      <div
+                        role="alert"
+                        className="px-3.5 py-2.5 rounded-[4px] bg-light-error-container text-light-on-error-container text-xs font-semibold"
+                      >
+                        {enqError}
+                      </div>
+                    )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-semibold text-light-primary mb-1.5">
@@ -1256,9 +1479,10 @@ export const HomePage: React.FC = () => {
 
                     <button
                       type="submit"
-                      className="w-full sm:w-auto px-7 py-3 bg-light-primary text-white text-sm font-semibold rounded-[4px] hover:bg-light-primary-container transition-colors"
+                      disabled={enqSubmitting}
+                      className="w-full sm:w-auto px-7 py-3 bg-light-primary text-white text-sm font-semibold rounded-[4px] hover:bg-light-primary-container transition-colors disabled:opacity-60"
                     >
-                      Send Enquiry
+                      {enqSubmitting ? 'Sending Enquiry...' : 'Get a Free Project Estimate'}
                     </button>
                   </form>
                 )}

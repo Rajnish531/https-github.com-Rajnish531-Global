@@ -3,83 +3,83 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  /* Semantic Colors from Stitch Design System */
+  /* Global Infosoft Brand Identity: Deep Burgundy, Oxide Plum, Warm Ivory, Copper, Dark Graphite */
   --color-success: #15803D;
   --color-on-success: #FFFFFF;
-  --color-warning: #B45309;
+  --color-warning: #8C5F2B;
   --color-on-warning: #FFFFFF;
 
-  --color-light-primary: #001026;
+  --color-light-primary: #681F43;
   --color-light-on-primary: #FFFFFF;
-  --color-light-primary-container: #0B2545;
-  --color-light-on-primary-container: #D5E3FF;
-  --color-light-secondary: #006781;
+  --color-light-primary-container: #43162F;
+  --color-light-on-primary-container: #F3EBDD;
+  --color-light-secondary: #8C5F2B;
   --color-light-on-secondary: #FFFFFF;
-  --color-light-secondary-container: #DEF4FF;
-  --color-light-on-secondary-container: #004D62;
-  --color-light-tertiary: #1D0B00;
+  --color-light-secondary-container: #EFE2CC;
+  --color-light-on-secondary-container: #43162F;
+  --color-light-tertiary: #43162F;
   --color-light-on-tertiary: #FFFFFF;
-  --color-light-tertiary-container: #3C1D00;
-  --color-light-on-tertiary-container: #B38259;
+  --color-light-tertiary-container: #2F0F21;
+  --color-light-on-tertiary-container: #C79A62;
   --color-light-error: #BA1A1A;
   --color-light-on-error: #FFFFFF;
   --color-light-error-container: #FFDAD6;
   --color-light-on-error-container: #93000A;
-  --color-light-background: #FAF9FC;
-  --color-light-on-background: #1B1B1E;
-  --color-light-surface: #FAF9FC;
-  --color-light-surface-dim: #DBD9DD;
-  --color-light-surface-bright: #FAF9FC;
+  --color-light-background: #F3EBDD;
+  --color-light-on-background: #242326;
+  --color-light-surface: #F3EBDD;
+  --color-light-surface-dim: #E0D3BF;
+  --color-light-surface-bright: #FAF6EE;
   --color-light-surface-container-lowest: #FFFFFF;
-  --color-light-surface-container-low: #F5F3F6;
-  --color-light-surface-container: #EFEDF0;
-  --color-light-surface-container-high: #E9E7EB;
-  --color-light-surface-container-highest: #E3E2E5;
-  --color-light-on-surface: #1B1B1E;
-  --color-light-surface-variant: #E0E2EB;
-  --color-light-on-surface-variant: #44474E;
-  --color-light-outline: #74777F;
-  --color-light-outline-variant: #C4C6CF;
-  --color-light-inverse-surface: #303033;
-  --color-light-inverse-on-surface: #F2F0F3;
-  --color-light-inverse-primary: #B1C7F0;
-  --color-light-shadow: #000000;
-  --color-light-scrim: #000000;
+  --color-light-surface-container-low: #EDE3D3;
+  --color-light-surface-container: #E7DAC6;
+  --color-light-surface-container-high: #DFD0B9;
+  --color-light-surface-container-highest: #D6C4AA;
+  --color-light-on-surface: #242326;
+  --color-light-surface-variant: #E4D7C5;
+  --color-light-on-surface-variant: #4F4749;
+  --color-light-outline: #7C6E67;
+  --color-light-outline-variant: #D5C6B2;
+  --color-light-inverse-surface: #242326;
+  --color-light-inverse-on-surface: #F3EBDD;
+  --color-light-inverse-primary: #C79A62;
+  --color-light-shadow: #242326;
+  --color-light-scrim: #1A1216;
 
-  --color-dark-primary: #B1C7F0;
-  --color-dark-on-primary: #193151;
-  --color-dark-primary-container: #0B2545;
-  --color-dark-on-primary-container: #D5E3FF;
-  --color-dark-secondary: #81D1F0;
-  --color-dark-on-secondary: #003544;
-  --color-dark-secondary-container: #006F8A;
-  --color-dark-on-secondary-container: #BEEBFF;
-  --color-dark-tertiary: #F3BB8E;
-  --color-dark-on-tertiary: #4A2807;
-  --color-dark-tertiary-container: #3C1D00;
-  --color-dark-on-tertiary-container: #B38259;
+  --color-dark-primary: #E8C7D6;
+  --color-dark-on-primary: #43162F;
+  --color-dark-primary-container: #43162F;
+  --color-dark-on-primary-container: #F3EBDD;
+  --color-dark-secondary: #C79A62;
+  --color-dark-on-secondary: #241910;
+  --color-dark-secondary-container: #681F43;
+  --color-dark-on-secondary-container: #F3EBDD;
+  --color-dark-tertiary: #E2BE8E;
+  --color-dark-on-tertiary: #3A2510;
+  --color-dark-tertiary-container: #43162F;
+  --color-dark-on-tertiary-container: #C79A62;
   --color-dark-error: #FFB4AB;
   --color-dark-on-error: #690005;
   --color-dark-error-container: #93000A;
   --color-dark-on-error-container: #FFDAD6;
-  --color-dark-background: #121316;
-  --color-dark-on-background: #E3E2E5;
-  --color-dark-surface: #121316;
-  --color-dark-surface-dim: #121316;
-  --color-dark-surface-bright: #38393C;
-  --color-dark-surface-container-lowest: #0D0E11;
-  --color-dark-surface-container-low: #1B1B1E;
-  --color-dark-surface-container: #1F2022;
-  --color-dark-surface-container-high: #292A2C;
-  --color-dark-surface-container-highest: #343537;
-  --color-dark-on-surface: #E3E2E5;
-  --color-dark-surface-variant: #44474E;
-  --color-dark-on-surface-variant: #C4C6CF;
-  --color-dark-outline: #8E9098;
-  --color-dark-outline-variant: #44474E;
-  --color-dark-inverse-surface: #E3E2E5;
-  --color-dark-inverse-on-surface: #303033;
-  --color-dark-inverse-primary: #495F82;
+  --color-dark-background: #1B1618;
+  --color-dark-on-background: #F3EBDD;
+  --color-dark-surface: #1B1618;
+  --color-dark-surface-dim: #141012;
+  --color-dark-surface-bright: #33272C;
+  --color-dark-surface-container-lowest: #120E10;
+  --color-dark-surface-container-low: #241D20;
+  --color-dark-surface-container: #2B2226;
+  --color-dark-surface-container-high: #352A2E;
+  --color-dark-surface-container-highest: #403237;
+  --color-dark-on-surface: #F3EBDD;
+  --color-dark-surface-variant: #4F4046;
+  --color-dark-on-surface-variant: #D8CAB9;
+  --color-dark-outline: #9C8B84;
+  --color-dark-outline-variant: #5B4A50;
+  --color-dark-inverse-surface: #F3EBDD;
+  --color-dark-inverse-on-surface: #242326;
+  --color-dark-inverse-primary: #681F43;
   --color-dark-shadow: #000000;
   --color-dark-scrim: #000000;
 
@@ -351,10 +351,10 @@
 
 @keyframes gradientBorder {
   0%, 100% {
-    box-shadow: 0 0 0 1px rgba(129, 209, 240, 0.35), 0 0 18px rgba(0, 103, 129, 0.25);
+    box-shadow: 0 0 0 1px rgba(199, 154, 98, 0.4), 0 0 18px rgba(104, 31, 67, 0.25);
   }
   50% {
-    box-shadow: 0 0 0 2px rgba(129, 209, 240, 0.85), 0 0 26px rgba(129, 209, 240, 0.45);
+    box-shadow: 0 0 0 2px rgba(199, 154, 98, 0.9), 0 0 26px rgba(104, 31, 67, 0.4);
   }
 }
 
@@ -377,11 +377,11 @@
 .animate-shimmer-bar {
   background: linear-gradient(
     90deg,
-    #001026 0%,
-    #006781 30%,
-    #81d1f0 50%,
-    #006781 70%,
-    #001026 100%
+    #43162F 0%,
+    #681F43 30%,
+    #C79A62 50%,
+    #681F43 70%,
+    #43162F 100%
   );
   background-size: 200% 100%;
   animation: shimmerBar 3.2s linear infinite;

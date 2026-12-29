@@ -60,13 +60,30 @@ function loadInitialState(): PersistedState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
+      const mergedSettings: SiteSettings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+      if (mergedSettings.email.includes('[contact@')) mergedSettings.email = DEFAULT_SETTINGS.email;
+      if (mergedSettings.supportEmail.includes('[support@')) mergedSettings.supportEmail = DEFAULT_SETTINGS.supportEmail;
+      if (mergedSettings.address.includes('[Office Address Placeholder]')) {
+        mergedSettings.address = DEFAULT_SETTINGS.address;
+      }
+
+      const rawPortfolio = parsed.portfolio ?? INITIAL_PORTFOLIO;
+      const upgradedPortfolio = rawPortfolio.some((p) => p.title.includes('Placeholder]'))
+        ? INITIAL_PORTFOLIO
+        : rawPortfolio;
+
+      const rawArticles = parsed.articles ?? INITIAL_BLOG_ARTICLES;
+      const isOldSeedArticles =
+        rawArticles.length > 0 && rawArticles.every((a) => a.id === 'blog-featured' || /^blog-[1-6]$/.test(a.id));
+      const upgradedArticles = isOldSeedArticles ? INITIAL_BLOG_ARTICLES : rawArticles;
+
       return {
-        settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
+        settings: mergedSettings,
         seo: { ...DEFAULT_SEO, ...parsed.seo },
         enquiries: parsed.enquiries ?? INITIAL_ENQUIRIES,
         tickets: parsed.tickets ?? INITIAL_TICKETS,
-        portfolio: parsed.portfolio ?? INITIAL_PORTFOLIO,
-        articles: parsed.articles ?? INITIAL_BLOG_ARTICLES,
+        portfolio: upgradedPortfolio,
+        articles: upgradedArticles,
         pages: parsed.pages
           ? parsed.pages.some((p) => p.id === 'careers')
             ? parsed.pages
@@ -141,6 +158,14 @@ const VALID_ROUTES: PageRoute[] = [
   'payments',
   'careers',
   'admin',
+  'website-development',
+  'custom-software-development',
+  'crm-erp-development',
+  'ecommerce-development',
+  'mobile-app-development',
+  'school-management-software',
+  'digital-marketing',
+  'tech-support',
 ];
 
 function parseHash(): { route: PageRoute; anchor?: string } {
