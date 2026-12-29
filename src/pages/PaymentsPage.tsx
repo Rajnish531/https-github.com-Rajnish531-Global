@@ -82,16 +82,16 @@ export const PaymentsPage: React.FC = () => {
       ? selectedProduct
       : purpose === 'support'
         ? selectedSupport
-        : invoiceRef.trim() || '[Invoice Reference]';
+        : invoiceRef.trim() || 'Invoice Reference Pending';
 
   const summaryAmount =
     purpose === 'product'
       ? tier === 'Single Branch Plan'
-        ? '[Quote Amount]'
-        : '[Annual Plan Fee]'
+        ? '₹15,000 – ₹35,000 (excl. GST)'
+        : '₹45,000 – ₹1,20,000 (excl. GST)'
       : purpose === 'support'
-        ? '[Retainer Fee]'
-        : '[Invoice Amount]';
+        ? 'As per selected plan (excl. GST)'
+        : 'Per approved invoice';
 
   const handleVerifyUpi = () => {
     if (!upiId.includes('@')) {

@@ -23,23 +23,88 @@ export const BlogPage: React.FC = () => {
   const [subscribed, setSubscribed] = useState(false);
   const [activeArticle, setActiveArticle] = useState<BlogArticle | null>(null);
 
+  const override = pageOverrides.blog;
+  const publishedArticles = articles.filter((a) => a.status !== 'Draft');
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      const hash = window.location.hash.replace(/^#\/?/, '');
+      const parts = hash.split('#');
+      const slug = parts.length > 1 ? parts.slice(1).join('#').trim() : '';
+      if (!slug) {
+        setActiveArticle(null);
+        return;
+      }
+      const match = articles.find((a) => a.status !== 'Draft' && (a.slug === slug || a.id === slug));
+      if (match && match.contentHtml && match.contentHtml.trim()) {
+        setActiveArticle(match);
+      }
+    };
+    syncFromHash();
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
+  }, [articles]);
+
   useEffect(() => {
     if (!activeArticle) return;
     const prevTitle = document.title;
     const descEl = document.querySelector<HTMLMetaElement>('meta[name="description"]');
     const prevDesc = descEl?.getAttribute('content') || '';
+    const canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    const prevCanonical = canonicalEl?.getAttribute('href') || '';
+    const articleSlug = activeArticle.slug || activeArticle.id;
+    const articleUrl = `https://www.globalinfosofts.com/#/blog#${articleSlug}`;
+
     document.title = activeArticle.metaTitle || `${activeArticle.title} – Global Infosoft`;
     if (descEl && (activeArticle.metaDescription || activeArticle.excerpt)) {
       descEl.setAttribute('content', activeArticle.metaDescription || activeArticle.excerpt);
     }
+    if (canonicalEl) {
+      canonicalEl.setAttribute('href', articleUrl);
+    }
+
+    const parsedDate = Date.parse(activeArticle.date);
+    const isoDate = Number.isNaN(parsedDate) ? '2026-12-01' : new Date(parsedDate).toISOString().split('T')[0];
+
+    const scriptId = 'gi-jsonld-article';
+    const existing = document.getElementById(scriptId);
+    if (existing) existing.remove();
+    const ldScript = document.createElement('script');
+    ldScript.id = scriptId;
+    ldScript.type = 'application/ld+json';
+    ldScript.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'BlogPosting',
+      headline: activeArticle.title,
+      description: activeArticle.metaDescription || activeArticle.excerpt,
+      datePublished: isoDate,
+      dateModified: isoDate,
+      mainEntityOfPage: articleUrl,
+      image: activeArticle.image.startsWith('http')
+        ? activeArticle.image
+        : `https://www.globalinfosofts.com${activeArticle.image.startsWith('/') ? '' : '/'}${activeArticle.image}`,
+      author: {
+        '@type': 'Organization',
+        name: 'Global Infosoft Inc',
+        url: 'https://www.globalinfosofts.com/',
+      },
+      publisher: {
+        '@type': 'Organization',
+        name: 'Global Infosoft Inc',
+        url: 'https://www.globalinfosofts.com/',
+      },
+    });
+    document.head.appendChild(ldScript);
+
     return () => {
       document.title = prevTitle;
       if (descEl) descEl.setAttribute('content', prevDesc);
+      if (canonicalEl && prevCanonical) canonicalEl.setAttribute('href', prevCanonical);
+      const stale = document.getElementById(scriptId);
+      if (stale) stale.remove();
     };
   }, [activeArticle]);
 
-  const override = pageOverrides.blog;
-  const publishedArticles = articles.filter((a) => a.status !== 'Draft');
   const featuredArticle = publishedArticles.find((a) => a.featured) || publishedArticles[0];
   const gridArticles = publishedArticles.filter((a) => {
     if (filter === 'all') return a.id !== featuredArticle?.id;
@@ -56,10 +121,19 @@ export const BlogPage: React.FC = () => {
 
   const openArticle = (article: BlogArticle) => {
     if (article.contentHtml && article.contentHtml.trim()) {
+      const slug = article.slug || article.id;
+      window.history.replaceState(null, '', `#/blog#${slug}`);
       setActiveArticle(article);
     } else {
       navigate(article.targetRoute, article.targetAnchor);
     }
+  };
+
+  const closeArticle = () => {
+    if (window.location.hash.includes('#/blog#')) {
+      window.history.replaceState(null, '', '#/blog');
+    }
+    setActiveArticle(null);
   };
 
   return (
@@ -194,7 +268,7 @@ export const BlogPage: React.FC = () => {
         <div
           className="fixed inset-0 z-50 bg-light-primary/70 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setActiveArticle(null);
+            if (e.target === e.currentTarget) closeArticle();
           }}
         >
           <article className="bg-white rounded-[10px] border border-light-outline-variant shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -207,7 +281,7 @@ export const BlogPage: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => setActiveArticle(null)}
+                onClick={closeArticle}
                 aria-label="Close article"
                 className="p-1.5 rounded-[4px] text-light-on-surface-variant hover:text-light-primary hover:bg-light-surface-container-low cursor-pointer"
               >

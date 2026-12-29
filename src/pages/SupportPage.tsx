@@ -94,39 +94,42 @@ const SUPPORT_PLANS = [
   {
     name: 'On-Demand Support',
     badge: 'Pay Per Incident',
-    price: '[Per Ticket Fee]',
-    description: 'Fast remote assistance when you need one-time troubleshooting without a retainer.',
+    price: '₹1,500 – ₹4,500 / incident',
+    usd: 'Approx. $20 – $55 USD',
+    description: 'Scheduled remote assistance for one-time troubleshooting without a monthly retainer.',
     features: [
-      'Single issue diagnosis & fix',
-      'Email or WhatsApp follow-up',
-      'Biometric or portal check',
-      'Ticket summary notes',
+      'Single issue diagnosis & guided fix',
+      'Email or WhatsApp follow-up notes',
+      'Website, SSL, or biometric sync check',
+      'Excluded: new feature builds & third-party hosting fees',
     ],
     dark: false,
   },
   {
     name: 'Monthly Care Plan',
     badge: 'Recommended',
-    price: '[Monthly Retainer]',
-    description: 'Proactive upkeep, priority troubleshooting, and routine health checks every month.',
+    price: '₹6,000 – ₹18,000 / month',
+    usd: 'Approx. $75 – $220 USD',
+    description: 'Routine software upkeep, scheduled updates, and priority business-hours troubleshooting.',
     features: [
-      'Priority WhatsApp & Video Call queue',
-      'Scheduled software & SSL updates',
-      'Monthly backup verification',
-      'Attendance device sync monitoring',
+      'Priority business-hours ticket & video call queue',
+      'Routine CMS, security & SSL update checks',
+      'Monthly backup verification review',
+      'Excluded: major redesigns & hardware replacements',
     ],
     dark: true,
   },
   {
     name: 'Dedicated Retainer',
-    badge: 'Enterprise SLA',
-    price: '[Annual Contract]',
-    description: 'Full-scale ongoing care across multiple branches, custom ERPs, and HR teams.',
+    badge: 'Multi-Branch SLA',
+    price: '₹22,000+ / month',
+    usd: 'From $275 USD / month',
+    description: 'Ongoing technical care tailored across multiple branches, custom ERPs, and HR teams.',
     features: [
-      'Assigned technical account lead',
+      'Assigned technical account coordinator',
       'Multi-branch staff training calls',
-      'Minor enhancement hours included',
-      'Quarterly system health review',
+      'Agreed minor enhancement hours per month',
+      'Quarterly system health & security checklist',
     ],
     dark: false,
   },
@@ -154,10 +157,50 @@ export const SupportPage: React.FC = () => {
   const [urgency, setUrgency] = useState('Normal — Daily workflow affected');
   const [channel, setChannel] = useState<ContactChannel>('WhatsApp');
   const [description, setDescription] = useState('');
+  const [honeypot, setHoneypot] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [createdRef, setCreatedRef] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
+    if (honeypot.trim()) {
+      setSubmitError('Submission rejected.');
+      return;
+    }
+    if (description.trim().length < 10) {
+      setSubmitError('Please describe the issue in at least 10 characters.');
+      return;
+    }
+
+    setSubmitting(true);
+    let serverRef: string | null = null;
+    try {
+      const resp = await fetch('/api/tickets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requester: requester.trim(),
+          company: company.trim() || undefined,
+          email: email.trim(),
+          system,
+          urgency,
+          channel,
+          description: description.trim(),
+          website: honeypot,
+        }),
+      });
+      if (resp.ok) {
+        const data = (await resp.json()) as { referenceId?: string };
+        serverRef = data.referenceId || null;
+      }
+    } catch {
+      // Static hosting fallback: still create ticket in Admin Panel queue
+    } finally {
+      setSubmitting(false);
+    }
+
     const ticket = addTicket({
       system,
       channel,
@@ -167,7 +210,7 @@ export const SupportPage: React.FC = () => {
       urgency,
       description: description.trim(),
     });
-    setCreatedRef(ticket.id);
+    setCreatedRef(serverRef || ticket.id);
     setRequester('');
     setCompany('');
     setEmail('');
@@ -361,11 +404,18 @@ export const SupportPage: React.FC = () => {
                     {plan.name}
                   </h3>
                   <div
-                    className={`font-headline text-2xl font-semibold mb-3 tabular-nums ${
+                    className={`font-headline text-2xl font-semibold mb-1 tabular-nums ${
                       plan.dark ? 'text-dark-secondary' : 'text-light-secondary'
                     }`}
                   >
                     {plan.price}
+                  </div>
+                  <div
+                    className={`text-xs font-medium mb-3 ${
+                      plan.dark ? 'text-light-on-primary-container/75' : 'text-light-on-surface-variant'
+                    }`}
+                  >
+                    {plan.usd} • Indicative before applicable taxes
                   </div>
                   <p
                     className={`text-sm leading-relaxed mb-6 ${
@@ -403,6 +453,33 @@ export const SupportPage: React.FC = () => {
                 </button>
               </div>
             ))}
+          </div>
+
+          <div className="p-6 rounded-[8px] bg-light-surface border border-light-outline-variant/80 grid grid-cols-1 md:grid-cols-3 gap-6 text-xs text-light-on-surface-variant leading-relaxed">
+            <div>
+              <h3 className="font-bold text-light-primary mb-1.5">Response &amp; Availability</h3>
+              <p>
+                Support tickets are addressed during scheduled business hours (with agreed remote
+                windows for UK, USA, Canada, Australia, and Europe). We do not claim unverified 24/7
+                staffing or guaranteed instant resolution times unless specified in a signed SLA.
+              </p>
+            </div>
+            <div>
+              <h3 className="font-bold text-light-primary mb-1.5">Taxes, Scope &amp; Renewals</h3>
+              <p>
+                Final quotes confirm exact scope, applicable GST (for Indian billing), and third-party
+                domain, hosting, or SMS/gateway costs. Unused retainer hours do not carry over unless
+                agreed in writing.
+              </p>
+            </div>
+            <div>
+              <h3 className="font-bold text-light-primary mb-1.5">Refund &amp; Cancellation Policy</h3>
+              <p>
+                One-time tickets may be cancelled prior to diagnostic work starting. Completed remote
+                sessions and active monthly support cycles are non-refundable once engineering time is
+                delivered.
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -500,6 +577,26 @@ export const SupportPage: React.FC = () => {
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
+                  <div aria-hidden="true" className="hidden">
+                    <label htmlFor="support-website">Website</label>
+                    <input
+                      id="support-website"
+                      name="website"
+                      type="text"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={honeypot}
+                      onChange={(e) => setHoneypot(e.target.value)}
+                    />
+                  </div>
+                  {submitError && (
+                    <div
+                      role="alert"
+                      className="px-3.5 py-2.5 rounded-[4px] bg-light-error-container text-light-on-error-container text-xs font-semibold"
+                    >
+                      {submitError}
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-semibold text-light-primary mb-1.5">
@@ -610,9 +707,10 @@ export const SupportPage: React.FC = () => {
 
                   <button
                     type="submit"
-                    className="px-7 py-3 bg-light-primary text-white text-sm font-semibold rounded-[4px] hover:bg-light-primary-container transition-colors"
+                    disabled={submitting}
+                    className="px-7 py-3 bg-light-primary text-white text-sm font-semibold rounded-[4px] hover:bg-light-primary-container transition-colors disabled:opacity-60"
                   >
-                    Create Support Ticket
+                    {submitting ? 'Creating Ticket...' : 'Create Support Ticket'}
                   </button>
                 </form>
               )}

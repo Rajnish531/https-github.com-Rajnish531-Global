@@ -9,13 +9,14 @@ const LICENSE_PLANS = [
   {
     name: 'Single Branch Plan',
     badge: 'Standard Setup',
-    price: '[License Quote]',
+    price: '₹15,000 – ₹35,000',
+    usd: 'Approx. $200 – $450 USD • One-time setup / annual renewal quoted',
     description: 'Best for individual offices, schools, hotels, or single warehouse sites.',
     features: [
-      'One chosen software module',
-      'Initial setup & data import assistance',
-      'Staff onboarding walkthrough',
-      'Email & ticket support access',
+      'One chosen software module & standard configuration',
+      'Initial master data import & staff onboarding session',
+      'Excluded: custom feature builds, hosting & GST/taxes',
+      '30-day warranty; optional annual support renewal',
     ],
     cta: 'Request License Quote',
     dark: false,
@@ -23,28 +24,30 @@ const LICENSE_PLANS = [
   {
     name: 'Business Suite Plan',
     badge: 'Most Popular',
-    price: '[Annual Plan]',
+    price: '₹45,000 – ₹1,20,000',
+    usd: 'Approx. $550 – $1,500 USD • Indicative annual/custom license',
     description:
       'Multi-branch deployment with biometric integration, payroll reports, and priority care.',
     features: [
-      'HRM, Payroll & biometric device sync',
-      'Role-based multi-branch dashboards',
-      'Priority WhatsApp & Video Call support',
-      'Scheduled backups & feature updates',
+      'HRM, Payroll & biometric device sync configuration',
+      'Role-based multi-branch dashboards & exports',
+      'Excluded: physical biometric devices & third-party SMS costs',
+      'Business-hours remote ticket & video call support',
     ],
     cta: 'Get Instant Contact',
     dark: true,
   },
   {
     name: 'Custom Deployment',
-    badge: 'Enterprise',
-    price: '[Custom Proposal]',
+    badge: 'Enterprise Scope',
+    price: 'Custom Proposal',
+    usd: 'Scoped in INR or USD after requirements review',
     description: 'On-premise or private cloud installs tailored with bespoke ERP/CRM workflows.',
     features: [
-      'Custom modules & approval rules',
-      'Legacy database migration planning',
-      'Dedicated technical support SLA',
-      'Ongoing enhancement roadmap',
+      'Custom modules, approval rules & milestone sign-offs',
+      'Legacy Excel / database migration planning',
+      'Dedicated maintenance & SLA terms agreed in writing',
+      '40 / 40 / 20 milestone billing; refunds only prior to kickoff',
     ],
     cta: 'Talk to Solutions Team',
     dark: false,
@@ -277,11 +280,18 @@ export const ProductsPage: React.FC = () => {
                     {plan.name}
                   </h3>
                   <div
-                    className={`font-headline text-2xl font-semibold mb-3 tabular-nums ${
+                    className={`font-headline text-2xl font-semibold mb-1 tabular-nums ${
                       plan.dark ? 'text-dark-secondary' : 'text-light-secondary'
                     }`}
                   >
                     {plan.price}
+                  </div>
+                  <div
+                    className={`text-xs font-medium mb-3 ${
+                      plan.dark ? 'text-light-on-primary-container/75' : 'text-light-on-surface-variant'
+                    }`}
+                  >
+                    {plan.usd}
                   </div>
                   <p
                     className={`text-sm leading-relaxed mb-6 ${
@@ -319,6 +329,25 @@ export const ProductsPage: React.FC = () => {
                 </button>
               </div>
             ))}
+          </div>
+
+          <div className="mt-8 p-6 rounded-[8px] bg-white border border-light-outline-variant grid grid-cols-1 md:grid-cols-4 gap-6 text-xs text-light-on-surface-variant leading-relaxed">
+            <div>
+              <h3 className="font-bold text-light-primary mb-1.5">Payment Milestones</h3>
+              <p>Standard deployments use 40% kickoff advance, 40% staging approval, and 20% prior to production go-live.</p>
+            </div>
+            <div>
+              <h3 className="font-bold text-light-primary mb-1.5">Hosting, Hardware &amp; Taxes</h3>
+              <p>Cloud servers, domains, SMS/gateway charges, biometric devices, and applicable GST (India) are billed separately.</p>
+            </div>
+            <div>
+              <h3 className="font-bold text-light-primary mb-1.5">Support &amp; Maintenance</h3>
+              <p>30-day setup warranty included with new deployments. Ongoing upgrades and priority tickets require an active AMC or retainer.</p>
+            </div>
+            <div>
+              <h3 className="font-bold text-light-primary mb-1.5">Refund Policy</h3>
+              <p>Advances are refundable only before setup work begins. Configured licenses, delivered milestones, and training sessions are non-refundable.</p>
+            </div>
           </div>
         </div>
       </section>

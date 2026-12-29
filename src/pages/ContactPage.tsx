@@ -23,10 +23,54 @@ export const ContactPage: React.FC = () => {
   const [service, setService] = useState(SELECTABLE_SERVICES[0]);
   const [channel, setChannel] = useState<ContactChannel>('Email');
   const [details, setDetails] = useState('');
+  const [honeypot, setHoneypot] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [refId, setRefId] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
+    if (honeypot.trim()) {
+      setError('Submission rejected.');
+      return;
+    }
+    const cleanMsg = details.trim();
+    if (cleanMsg.length > 0 && cleanMsg.length < 10) {
+      setError('Please share at least 10 characters about your project.');
+      return;
+    }
+
+    setSubmitting(true);
+    let serverRef: string | null = null;
+    try {
+      const resp = await fetch('/api/enquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name.trim(),
+          company: company.trim() || undefined,
+          contact: email.trim() || phone.trim(),
+          service,
+          channel,
+          message:
+            cleanMsg ||
+            `Enquiry for ${service} via ${channel}${company.trim() ? ` (${company.trim()})` : ''}.`,
+          sourcePage: 'contact',
+          website: honeypot,
+        }),
+      });
+      if (resp.ok) {
+        const data = (await resp.json()) as { referenceId?: string };
+        serverRef = data.referenceId || null;
+      }
+    } catch {
+      // Static hosting fallback: still record enquiry in Admin Panel locally
+    } finally {
+      setSubmitting(false);
+    }
+
     addEnquiry({
       contact: name.trim(),
       company: company.trim() || undefined,
@@ -34,8 +78,9 @@ export const ContactPage: React.FC = () => {
       phone: phone.trim(),
       interest: service,
       channel,
-      details: details.trim() || undefined,
+      details: cleanMsg || undefined,
     });
+    setRefId(serverRef);
     setSubmitted(true);
     setName('');
     setCompany('');
@@ -86,6 +131,11 @@ export const ContactPage: React.FC = () => {
                     <CheckCircle2 className="w-7 h-7" />
                   </div>
                   <h3 className="text-xl font-bold text-light-primary">Enquiry Received</h3>
+                  {refId && (
+                    <p className="font-mono text-xs font-semibold text-light-secondary">
+                      Reference ID: {refId}
+                    </p>
+                  )}
                   <p className="text-sm text-light-on-surface-variant max-w-md mx-auto">
                     We have recorded your enquiry for{' '}
                     <span className="font-semibold text-light-primary">{service}</span> with
@@ -102,6 +152,26 @@ export const ContactPage: React.FC = () => {
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
+                  <div aria-hidden="true" className="hidden">
+                    <label htmlFor="contact-website">Website</label>
+                    <input
+                      id="contact-website"
+                      name="website"
+                      type="text"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={honeypot}
+                      onChange={(e) => setHoneypot(e.target.value)}
+                    />
+                  </div>
+                  {error && (
+                    <div
+                      role="alert"
+                      className="px-3.5 py-2.5 rounded-[4px] bg-light-error-container text-light-on-error-container text-xs font-semibold"
+                    >
+                      {error}
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-semibold text-light-primary mb-1.5">
@@ -210,9 +280,10 @@ export const ContactPage: React.FC = () => {
 
                   <button
                     type="submit"
-                    className="px-7 py-3 bg-light-primary text-white text-sm font-semibold rounded-[4px] hover:bg-light-primary-container transition-colors"
+                    disabled={submitting}
+                    className="px-7 py-3 bg-light-primary text-white text-sm font-semibold rounded-[4px] hover:bg-light-primary-container transition-colors disabled:opacity-60"
                   >
-                    Send Project Enquiry
+                    {submitting ? 'Sending Enquiry...' : 'Send Project Enquiry'}
                   </button>
                 </form>
               )}
@@ -287,15 +358,23 @@ export const ContactPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Map Placeholder Card */}
-            <div className="bg-light-surface-container-low border border-dashed border-light-outline rounded-[8px] p-8 text-center">
-              <MapPin className="w-7 h-7 text-light-secondary mx-auto mb-2" />
-              <div className="text-sm font-bold text-light-primary mb-1">
-                Google Maps Embed Placeholder
+            {/* Verified Registered Office Location */}
+            <div className="bg-light-surface-container-low border border-light-outline-variant rounded-[8px] p-6 text-center space-y-2.5">
+              <MapPin className="w-7 h-7 text-light-primary mx-auto" />
+              <div className="text-sm font-bold text-light-primary">
+                Registered Office — Jamshedpur, India
               </div>
-              <p className="text-xs text-light-on-surface-variant max-w-xs mx-auto">
-                Embed your verified Global Infosoft office pin here once finalized.
+              <p className="text-xs text-light-on-surface-variant leading-relaxed max-w-sm mx-auto">
+                {settings.address}
               </p>
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(settings.address)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center px-4 py-2 mt-1 rounded-[4px] bg-white border border-light-outline-variant text-xs font-bold text-light-primary hover:border-light-primary transition-colors"
+              >
+                Open in Google Maps →
+              </a>
             </div>
           </div>
         </div>
@@ -304,20 +383,27 @@ export const ContactPage: React.FC = () => {
       {/* Policy Sections for Footer Anchor Links */}
       <section className="py-14 bg-white border-t border-light-outline-variant/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-2 gap-8">
-          <div id="privacy" className="bg-light-surface border border-light-outline-variant/60 rounded-[8px] p-6 scroll-mt-24">
-            <h2 className="text-base font-bold text-light-primary mb-2">Privacy Policy</h2>
+          <div id="privacy" className="bg-light-surface border border-light-outline-variant/60 rounded-[8px] p-6 scroll-mt-24 space-y-2">
+            <h2 className="text-base font-bold text-light-primary">Privacy Policy</h2>
             <p className="text-xs text-light-on-surface-variant leading-relaxed">
-              [Privacy Policy Placeholder] Global Infosoft uses submitted enquiry details solely to
-              respond to software, service, and technical support requests and does not sell client
-              information to third parties.
+              Global Infosoft Inc uses submitted enquiry, support ticket, and job application details
+              solely to respond to your request and deliver agreed services. We do not sell or rent
+              personal or business contact information to third parties. To request correction or
+              removal of submitted records, email{' '}
+              <a href="mailto:info@globalinfosofts.com" className="underline text-light-secondary">
+                info@globalinfosofts.com
+              </a>
+              .
             </p>
           </div>
-          <div id="terms" className="bg-light-surface border border-light-outline-variant/60 rounded-[8px] p-6 scroll-mt-24">
-            <h2 className="text-base font-bold text-light-primary mb-2">Terms of Service</h2>
+          <div id="terms" className="bg-light-surface border border-light-outline-variant/60 rounded-[8px] p-6 scroll-mt-24 space-y-2">
+            <h2 className="text-base font-bold text-light-primary">Terms, Payments &amp; Refund Policy</h2>
             <p className="text-xs text-light-on-surface-variant leading-relaxed">
-              [Terms of Service Placeholder] Software licensing, custom development milestones, and
-              online technical support retainers are governed by the signed project proposal or
-              service agreement.
+              All website, custom software, and support engagements follow a written proposal listing
+              deliverables, revision rounds, delivery timelines, hosting/domain exclusions, applicable
+              taxes (GST where required), and milestone billing (standard 40% kickoff, 40% staging
+              approval, 20% launch). Advance deposits may be refunded only if work has not commenced;
+              completed milestones and delivered remote support sessions are non-refundable.
             </p>
           </div>
         </div>

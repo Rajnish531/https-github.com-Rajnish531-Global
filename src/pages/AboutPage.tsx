@@ -268,7 +268,7 @@ export const AboutPage: React.FC = () => {
                   Global Infosoft Overview
                 </h2>
                 <p className="text-xs text-light-on-surface-variant mt-1">
-                  Editable placeholder fields synced with Admin Contact &amp; Settings.
+                  Verified registration details matching our ISO certificates and official communications.
                 </p>
               </div>
 
@@ -280,7 +280,7 @@ export const AboutPage: React.FC = () => {
                       Legal Name
                     </div>
                     <div className="text-sm font-semibold text-light-primary mt-0.5">
-                      Global Infosoft
+                      Global Infosoft Inc
                     </div>
                   </div>
                 </div>

@@ -73,49 +73,95 @@ async function startServer() {
     });
   });
 
-  // Lead-generation enquiry endpoint with validation, honeypot spam protection & rate limit
-  const enquiryHits = new Map<string, { count: number; resetAt: number }>();
-  const recentEnquiries: Array<{
-    referenceId: string;
-    name: string;
-    contact: string;
-    service: string;
-    message: string;
-    country?: string;
-    sourcePage?: string;
-    receivedAt: string;
-  }> = [];
+  // Lead-generation enquiry & support ticket endpoints with validation, honeypot spam protection, rate limiting & disk persistence
+  const dataDir = path.resolve(import.meta.dirname, 'data');
+  const submissionsFile = path.join(dataDir, 'submissions.json');
+  const submissionHits = new Map<string, { count: number; resetAt: number }>();
 
-  app.post('/api/enquiries', (req, res) => {
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
-    // Honeypot trap: bots often populate hidden "website" fields
-    if (String(body.website || '').trim().length > 0) {
-      res.status(400).json({ ok: false, error: 'Submission rejected.' });
-      return;
+  interface PersistedSubmissions {
+    enquiries: Array<{
+      referenceId: string;
+      name: string;
+      contact: string;
+      company?: string;
+      service: string;
+      channel?: string;
+      message: string;
+      sourcePage?: string;
+      receivedAt: string;
+    }>;
+    tickets: Array<{
+      referenceId: string;
+      requester: string;
+      email: string;
+      company?: string;
+      system: string;
+      urgency: string;
+      channel?: string;
+      description: string;
+      receivedAt: string;
+    }>;
+  }
+
+  const readSubmissions = (): PersistedSubmissions => {
+    try {
+      if (fs.existsSync(submissionsFile)) {
+        const parsed = JSON.parse(fs.readFileSync(submissionsFile, 'utf8')) as Partial<PersistedSubmissions>;
+        return {
+          enquiries: Array.isArray(parsed.enquiries) ? parsed.enquiries : [],
+          tickets: Array.isArray(parsed.tickets) ? parsed.tickets : [],
+        };
+      }
+    } catch {
+      // Return empty store if file cannot be read
     }
+    return { enquiries: [], tickets: [] };
+  };
 
+  const writeSubmissions = (store: PersistedSubmissions): void => {
+    try {
+      if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+      fs.writeFileSync(submissionsFile, JSON.stringify(store, null, 2), 'utf8');
+    } catch (err) {
+      console.error('[Submissions] Could not persist submission:', err instanceof Error ? err.message : err);
+    }
+  };
+
+  const checkRateLimit = (req: express.Request, res: express.Response): boolean => {
     const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
       .split(',')[0]
       .trim();
     const now = Date.now();
-    const bucket = enquiryHits.get(ip);
+    const bucket = submissionHits.get(ip);
     if (!bucket || now > bucket.resetAt) {
-      enquiryHits.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
-    } else if (bucket.count >= 12) {
+      submissionHits.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
+      return true;
+    }
+    if (bucket.count >= 12) {
       res.status(429).json({
         ok: false,
-        error: 'Too many enquiries submitted recently. Please try again in a few minutes.',
+        error: 'Too many submissions received recently. Please try again in a few minutes.',
       });
-      return;
-    } else {
-      bucket.count += 1;
+      return false;
     }
+    bucket.count += 1;
+    return true;
+  };
+
+  app.post('/api/enquiries', (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    if (String(body.website || '').trim().length > 0) {
+      res.status(400).json({ ok: false, error: 'Submission rejected.' });
+      return;
+    }
+    if (!checkRateLimit(req, res)) return;
 
     const name = String(body.name || '').trim().slice(0, 120);
     const contact = String(body.contact || body.email || '').trim().slice(0, 160);
+    const company = String(body.company || '').trim().slice(0, 120);
     const service = String(body.service || 'General Enquiry').trim().slice(0, 120);
+    const channel = String(body.channel || 'Email').trim().slice(0, 40);
     const message = String(body.message || '').trim().slice(0, 2000);
-    const country = String(body.country || '').trim().slice(0, 80);
     const sourcePage = String(body.sourcePage || '').trim().slice(0, 160);
 
     if (name.length < 2) {
@@ -140,17 +186,68 @@ async function startServer() {
     }
 
     const referenceId = `GI-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-    recentEnquiries.unshift({
+    const store = readSubmissions();
+    store.enquiries.unshift({
       referenceId,
       name,
       contact,
+      company: company || undefined,
       service,
+      channel,
       message,
-      country,
       sourcePage,
       receivedAt: new Date().toISOString(),
     });
-    if (recentEnquiries.length > 200) recentEnquiries.pop();
+    if (store.enquiries.length > 500) store.enquiries.length = 500;
+    writeSubmissions(store);
+
+    res.status(201).json({ ok: true, referenceId });
+  });
+
+  app.post('/api/tickets', (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    if (String(body.website || '').trim().length > 0) {
+      res.status(400).json({ ok: false, error: 'Submission rejected.' });
+      return;
+    }
+    if (!checkRateLimit(req, res)) return;
+
+    const requester = String(body.requester || '').trim().slice(0, 120);
+    const email = String(body.email || '').trim().slice(0, 160);
+    const company = String(body.company || '').trim().slice(0, 120);
+    const system = String(body.system || 'General System').trim().slice(0, 120);
+    const urgency = String(body.urgency || 'Normal').trim().slice(0, 80);
+    const channel = String(body.channel || 'Email').trim().slice(0, 40);
+    const description = String(body.description || '').trim().slice(0, 2000);
+
+    if (requester.length < 2) {
+      res.status(400).json({ ok: false, error: 'Please enter your name.' });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.status(400).json({ ok: false, error: 'Please enter a valid email address.' });
+      return;
+    }
+    if (description.length < 10) {
+      res.status(400).json({ ok: false, error: 'Please describe the issue (at least 10 characters).' });
+      return;
+    }
+
+    const referenceId = `SUP-${Math.floor(1000 + Math.random() * 9000)}`;
+    const store = readSubmissions();
+    store.tickets.unshift({
+      referenceId,
+      requester,
+      email,
+      company: company || undefined,
+      system,
+      urgency,
+      channel,
+      description,
+      receivedAt: new Date().toISOString(),
+    });
+    if (store.tickets.length > 500) store.tickets.length = 500;
+    writeSubmissions(store);
 
     res.status(201).json({ ok: true, referenceId });
   });

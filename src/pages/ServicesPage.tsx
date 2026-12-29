@@ -10,47 +10,51 @@ import { ALL_SERVICES, IMAGES } from '../data/siteData';
 
 const ENGAGEMENT_TIERS = [
   {
-    name: 'Website & App Starter',
-    badge: 'Fixed Scope',
-    price: '[Custom Quote]',
-    description: 'Ideal for corporate websites, landing pages, SEO setups, and initial online presence.',
+    name: 'Web Development',
+    badge: 'Fixed Scope • 2–4 Weeks',
+    price: '₹18,000 – ₹65,000',
+    usd: 'Approx. $250 – $850 USD',
+    description:
+      'Responsive business websites and focused e-commerce storefronts built for mobile speed, SEO structure, and lead capture.',
     features: [
-      'Responsive desktop & mobile design',
-      'Enquiry form & WhatsApp integration',
-      'Basic on-page SEO structure',
-      'Launch checklist & staff handover',
+      'Included: responsive UI, enquiry forms, on-page SEO & schema',
+      'Revisions: 2 structured design revision rounds included',
+      'Excluded: domain, hosting, paid stock photos & GST/taxes',
+      'Support: 30-day post-launch bug-fix warranty included',
     ],
-    cta: 'Request Proposal',
+    cta: 'Request Web Estimate',
     dark: false,
   },
   {
-    name: 'Growth & Tech Support',
-    badge: 'Recommended Retainer',
-    price: '[Monthly Plan]',
+    name: 'Custom Software Solutions',
+    badge: 'Milestone Build • 4–12 Weeks',
+    price: '₹65,000 – ₹4,50,000+',
+    usd: 'Approx. $850 – $5,500+ USD',
     description:
-      'Ongoing digital marketing, SEO improvements, and remote technical support for active teams.',
+      'Custom web applications, CRM/ERP workflows, mobile apps, school management suites, and business automation tailored to your rules.',
     features: [
-      'Priority online technical support',
-      'Routine updates, backups & health checks',
-      'Ongoing SEO & digital campaign management',
-      'Biometric & portal user assistance',
+      'Included: discovery, role-based UI, APIs & QA testing',
+      'Revisions: milestone-based staging sign-offs (3 rounds)',
+      'Excluded: SMS/gateway charges, biometric hardware & cloud bills',
+      'Support: 60-day warranty; optional monthly maintenance plan',
     ],
-    cta: 'Discuss Retainer',
+    cta: 'Scope Custom Software',
     dark: true,
   },
   {
-    name: 'Custom Software, CRM & ERP',
-    badge: 'Tailored Build',
-    price: '[Project Estimate]',
+    name: 'Digital Growth & IT Support',
+    badge: 'Monthly Retainer',
+    price: '₹6,000 – ₹30,000 / mo',
+    usd: 'Approx. $75 – $360 USD / mo',
     description:
-      'Purpose-built business software, multi-branch portals, and custom ERP/CRM integrations.',
+      'Ethical technical SEO, local search optimization, content planning, security upkeep, and scheduled remote IT support.',
     features: [
-      'Workflow mapping & UI architecture',
-      'Role-based access & custom reporting',
-      'Hardware or third-party integrations',
-      'Post-launch warranty & maintenance plan',
+      'Included: technical audits, updates, SSL/backup checks & tickets',
+      'Revisions: monthly roadmap review & priority adjustments',
+      'Excluded: paid ad spend budgets & major new code builds',
+      'Support: business-hours remote SLA (cancellable before next cycle)',
     ],
-    cta: 'Book Scoping Call',
+    cta: 'Discuss Retainer',
     dark: false,
   },
 ];
@@ -59,11 +63,20 @@ export const ServicesPage: React.FC = () => {
   const { navigate, openDemoModal, pageOverrides } = useApp();
   const override = pageOverrides.services;
 
-  const softwareServices = ALL_SERVICES.filter((s) => s.group === 'software');
+  const webServices = ALL_SERVICES.filter(
+    (s) => s.id === 'website-dev' || s.id === 'ecommerce-dev'
+  );
+  const customSoftwareServices = ALL_SERVICES.filter(
+    (s) =>
+      s.id === 'custom-dev' ||
+      s.id === 'crm-dev' ||
+      s.id === 'erp-dev' ||
+      s.id === 'mobile-dev' ||
+      s.group === 'business'
+  );
   const digitalAndSupport = ALL_SERVICES.filter(
     (s) => s.group === 'marketing' || s.group === 'support'
   );
-  const businessServices = ALL_SERVICES.filter((s) => s.group === 'business');
 
   return (
     <div>
@@ -114,7 +127,7 @@ export const ServicesPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Group 1: Software Development (6) */}
+      {/* Category 01: Web Development */}
       <section className="py-16 bg-light-surface">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div>
@@ -122,12 +135,12 @@ export const ServicesPage: React.FC = () => {
               Category 01
             </p>
             <h2 className="font-headline font-semibold text-2xl sm:text-headline-lg text-light-primary">
-              Software &amp; Web Development (6)
+              Web Development
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {softwareServices.map((svc, idx) => (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {webServices.map((svc, idx) => (
               <RevealOnScroll key={svc.id} delay={(idx % 3) * 85} className="h-full">
                 <InteractiveCard
                   id={svc.id}
@@ -167,15 +180,74 @@ export const ServicesPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Group 2: Digital Marketing & Online Technical Support (3) */}
+      {/* Category 02: Custom Software Solutions */}
       <section className="py-16 bg-white border-y border-light-outline-variant/50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-light-secondary mb-1">
+                Category 02
+              </p>
+              <h2 className="font-headline font-semibold text-2xl sm:text-headline-lg text-light-primary">
+                Custom Software Solutions &amp; Business Automation
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('products')}
+              className="text-sm font-semibold text-light-secondary hover:text-light-primary transition-colors"
+            >
+              View HRM &amp; Product Suites →
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {customSoftwareServices.map((svc, idx) => (
+              <RevealOnScroll key={svc.id} delay={(idx % 3) * 85} className="h-full">
+                <InteractiveCard className="h-full bg-light-surface border border-light-outline-variant/70 rounded-[8px] flex flex-col hover:shadow-xl hover:border-light-secondary/70">
+                  <div className="h-40 bg-light-surface-container-low overflow-hidden">
+                    <SafeImage
+                      src={svc.bgImage}
+                      alt={svc.title}
+                      className="w-full h-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-110"
+                    />
+                  </div>
+                  <div className="relative overflow-hidden p-6 flex-1 flex flex-col justify-between">
+                    <BrandWatermark variant="light" position="card" />
+                    <div className="relative z-10">
+                      <div className="w-10 h-10 rounded-[6px] bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center mb-3 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3">
+                        <ServiceIcon name={svc.iconName} className="w-5 h-5" />
+                      </div>
+                      <h3 className="text-base font-bold text-light-primary mb-2">{svc.title}</h3>
+                      <p className="text-sm text-light-on-surface-variant leading-relaxed">
+                        {svc.fullDesc}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate(svc.targetRoute, svc.targetAnchor)}
+                      className="relative z-10 mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-light-secondary hover:text-light-primary transition-colors self-start"
+                    >
+                      <span>{svc.ctaLabel}</span>
+                      <ArrowRight className="w-3.5 h-3.5 animate-bounce-x" />
+                    </button>
+                  </div>
+                </InteractiveCard>
+              </RevealOnScroll>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Category 03: Digital Growth & IT Support */}
+      <section className="py-16 bg-light-surface">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-light-secondary mb-1">
-              Category 02
+              Category 03
             </p>
             <h2 className="font-headline font-semibold text-2xl sm:text-headline-lg text-light-primary">
-              Digital Marketing &amp; Online Tech Support (3)
+              Digital Growth &amp; IT Support
             </h2>
           </div>
 
@@ -188,7 +260,7 @@ export const ServicesPage: React.FC = () => {
                   className={`h-full rounded-[8px] flex flex-col scroll-mt-24 hover:shadow-xl ${
                     svc.group === 'support'
                       ? 'bg-light-primary text-white hover:shadow-2xl'
-                      : 'bg-light-surface border border-light-outline-variant/70 hover:border-light-secondary/70'
+                      : 'bg-white border border-light-outline-variant/70 hover:border-light-secondary/70'
                   }`}
                 >
                   <div
@@ -266,65 +338,6 @@ export const ServicesPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Group 3: Business Management Software (6) */}
-      <section className="py-16 bg-light-surface">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-light-secondary mb-1">
-                Category 03
-              </p>
-              <h2 className="font-headline font-semibold text-2xl sm:text-headline-lg text-light-primary">
-                Business Management Software (6)
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('products')}
-              className="text-sm font-semibold text-light-secondary hover:text-light-primary transition-colors"
-            >
-              Compare Software Products →
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {businessServices.map((svc, idx) => (
-              <RevealOnScroll key={svc.id} delay={(idx % 3) * 85} className="h-full">
-                <InteractiveCard className="h-full bg-white border border-light-outline-variant/70 rounded-[8px] flex flex-col hover:shadow-xl hover:border-light-secondary/70">
-                  <div className="h-40 bg-light-surface-container-low overflow-hidden">
-                    <SafeImage
-                      src={svc.bgImage}
-                      alt={svc.title}
-                      className="w-full h-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-110"
-                    />
-                  </div>
-                  <div className="relative overflow-hidden p-6 flex-1 flex flex-col justify-between">
-                    <BrandWatermark variant="light" position="card" />
-                    <div className="relative z-10">
-                      <div className="w-10 h-10 rounded-[6px] bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center mb-3 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3">
-                        <ServiceIcon name={svc.iconName} className="w-5 h-5" />
-                      </div>
-                      <h3 className="text-base font-bold text-light-primary mb-2">{svc.title}</h3>
-                      <p className="text-sm text-light-on-surface-variant leading-relaxed">
-                        {svc.fullDesc}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate(svc.targetRoute, svc.targetAnchor)}
-                      className="relative z-10 mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-light-secondary hover:text-light-primary transition-colors self-start"
-                    >
-                      <span>{svc.ctaLabel}</span>
-                      <ArrowRight className="w-3.5 h-3.5 animate-bounce-x" />
-                    </button>
-                  </div>
-                </InteractiveCard>
-              </RevealOnScroll>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* Engagement & Pricing */}
       <section className="py-16 lg:py-24 bg-white border-t border-light-outline-variant/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -365,11 +378,18 @@ export const ServicesPage: React.FC = () => {
                     {tier.name}
                   </h3>
                   <div
-                    className={`font-headline text-2xl font-semibold mb-3 tabular-nums ${
+                    className={`font-headline text-2xl font-semibold mb-1 tabular-nums ${
                       tier.dark ? 'text-dark-secondary' : 'text-light-secondary'
                     }`}
                   >
                     {tier.price}
+                  </div>
+                  <div
+                    className={`text-xs font-medium mb-3 ${
+                      tier.dark ? 'text-light-on-primary-container/75' : 'text-light-on-surface-variant'
+                    }`}
+                  >
+                    {tier.usd} • Indicative before GST / taxes
                   </div>
                   <p
                     className={`text-sm leading-relaxed mb-6 ${
@@ -407,6 +427,25 @@ export const ServicesPage: React.FC = () => {
                 </button>
               </div>
             ))}
+          </div>
+
+          <div className="mt-8 p-6 rounded-[8px] bg-light-surface border border-light-outline-variant grid grid-cols-1 md:grid-cols-4 gap-6 text-xs text-light-on-surface-variant leading-relaxed">
+            <div>
+              <h3 className="font-bold text-light-primary mb-1.5">Payment Milestones</h3>
+              <p>Standard project billing: 40% kickoff advance, 40% staging approval, 20% final handover prior to production launch.</p>
+            </div>
+            <div>
+              <h3 className="font-bold text-light-primary mb-1.5">Hosting, Domain &amp; Taxes</h3>
+              <p>Domain names, cloud/cPanel hosting, third-party APIs, SMS gateways, and applicable GST (India) are billed transparently outside base development fees.</p>
+            </div>
+            <div>
+              <h3 className="font-bold text-light-primary mb-1.5">Maintenance &amp; Support</h3>
+              <p>Post-launch bug fixes are covered during the warranty period (30–60 days). Ongoing updates, backups, and changes are available via monthly retainer.</p>
+            </div>
+            <div>
+              <h3 className="font-bold text-light-primary mb-1.5">Refund Policy</h3>
+              <p>Deposits may be refunded if project work has not begun. Completed milestones, approved designs, and delivered support cycles are non-refundable.</p>
+            </div>
           </div>
         </div>
       </section>
