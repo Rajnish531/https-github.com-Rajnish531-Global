@@ -55,7 +55,7 @@ export const Header: React.FC = () => {
           </div>
         </a>
 
-        <nav className="hidden xl:flex items-center gap-5 text-[13px] font-semibold">
+        <nav className="hidden xl:flex items-center gap-3.5 2xl:gap-5 text-[12.5px] 2xl:text-[13px] font-semibold">
           {NAV_LINKS.map((link) => {
             const isActive = route === link.route;
             return (
@@ -79,7 +79,7 @@ export const Header: React.FC = () => {
           <button
             type="button"
             onClick={handleCtaClick}
-            className="hidden sm:inline-flex items-center justify-center px-5 py-2.5 bg-light-primary text-white text-[13px] font-semibold rounded-[4px] hover:bg-light-primary-container transition-colors cursor-pointer whitespace-nowrap"
+            className="hidden sm:inline-flex items-center justify-center px-4 2xl:px-5 py-2.5 bg-light-primary text-white text-[13px] font-semibold rounded-[4px] hover:bg-light-primary-container transition-colors cursor-pointer whitespace-nowrap"
           >
             {route === 'contact' ? 'Send Enquiry' : 'Get Instant Contact'}
           </button>
@@ -115,17 +115,6 @@ export const Header: React.FC = () => {
                 </a>
               );
             })}
-            <a
-              href="#/support"
-              onClick={(e) => handleNavClick('support', e)}
-              className={`px-3 py-2.5 rounded-[4px] text-sm font-semibold transition-colors ${
-                route === 'support'
-                  ? 'bg-light-secondary-container text-light-on-secondary-container'
-                  : 'text-light-on-surface hover:bg-light-surface-container-low'
-              }`}
-            >
-              Online Support
-            </a>
             <a
               href="#/payments"
               onClick={(e) => handleNavClick('payments', e)}

@@ -44,6 +44,7 @@ export const IMAGES = {
 export const NAV_LINKS: { route: PageRoute; label: string }[] = [
   { route: 'home', label: 'Home' },
   { route: 'about', label: 'About Us' },
+  { route: 'support', label: 'Online Technical Support' },
   { route: 'services', label: 'Services' },
   { route: 'products', label: 'Products' },
   { route: 'industries', label: 'Industries' },
