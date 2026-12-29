@@ -18,7 +18,17 @@ export type PageRoute =
   | 'mobile-app-development'
   | 'school-management-software'
   | 'digital-marketing'
-  | 'tech-support';
+  | 'tech-support'
+  | 'laravel-development'
+  | 'software-development-for-usa'
+  | 'software-development-for-canada'
+  | 'software-development-for-uk'
+  | 'software-development-for-uae'
+  | 'tech-support/usa'
+  | 'tech-support/canada'
+  | 'tech-support/australia'
+  | 'tech-support/uk'
+  | 'tech-support/uae';
 
 export type ContactChannel = 'Email' | 'WhatsApp' | 'Video Call';
 

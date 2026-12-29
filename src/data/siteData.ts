@@ -800,12 +800,11 @@ export const SELECTABLE_SERVICES = [
 ];
 
 export const DEFAULT_SEO: SeoSettings = {
-  siteTitle: 'Global Infosoft – Website & Custom Software Development Company',
+  siteTitle: 'Custom Software Development Company | Global Infosoft',
   siteDescription:
-    'Global Infosoft builds professional websites, eCommerce platforms, custom CRM/ERP software, school management systems, SEO, and remote IT support from Jamshedpur, India for clients worldwide.',
-  keywords:
-    'Website Development Company in Jamshedpur, Software Development Company in Jamshedpur, Custom Software Development Company India, CRM Software Development Company India, ERP Software Development Company India, School Management Software India, Laravel Development Company India, E-commerce Development Company, Remote IT Support Services',
-  targetCountries: ['India', 'United Kingdom', 'United States', 'Canada', 'Australia', 'Europe'],
+    'ISO-certified custom software development company in India offering offshore software development, web design, CRM/ERP, Laravel, and business automation globally.',
+  keywords: '',
+  targetCountries: ['India', 'United States', 'Canada', 'United Kingdom', 'United Arab Emirates', 'Australia', 'Europe'],
   twitterHandle: '',
 };
 
@@ -822,7 +821,7 @@ export const PAGE_SEO_MAP: Record<PageRoute, { title: string; description: strin
   services: {
     title: 'IT & Software Development Services – Global Infosoft',
     description:
-      'Explore website, e-commerce, custom software, CRM/ERP, mobile app development, school software, digital marketing, SEO, and remote IT support.',
+      'Explore website, e-commerce, custom software, Laravel, CRM/ERP, mobile app development, school software, digital marketing, SEO, and remote IT support.',
   },
   products: {
     title: 'HRM, Payroll & Business Software – Global Infosoft',
@@ -850,9 +849,9 @@ export const PAGE_SEO_MAP: Record<PageRoute, { title: string; description: strin
       'Contact Global Infosoft at info@globalinfosofts.com for websites, custom software, CRM/ERP, SEO, and remote IT support from Jamshedpur, India.',
   },
   support: {
-    title: 'Online Technical Support Desk – Global Infosoft',
+    title: 'Remote Technical Support & Computer Help | Global Infosoft',
     description:
-      'ISO 20000-1 aligned remote troubleshooting, SSL & backup checks, biometric device sync, and ongoing maintenance tickets.',
+      'Get professional remote technical support for Windows PCs, laptops, software, email, printers, Wi-Fi and business IT issues. Request secure online computer assistance from Global Infosoft.',
   },
   payments: {
     title: 'Online Payment Gateway – Global Infosoft',
@@ -865,44 +864,94 @@ export const PAGE_SEO_MAP: Record<PageRoute, { title: string; description: strin
       'Explore open roles in software engineering, design, SEO, digital marketing, technical support, and business growth. Upload your resume directly.',
   },
   'website-development': {
-    title: 'Website Development Company in Jamshedpur & India | Global Infosoft',
+    title: 'Website Development Company & Design Services | Global Infosoft',
     description:
-      'Professional business website development in Jamshedpur, India for global SMEs. Fast, mobile-responsive, SEO-ready corporate sites built to generate enquiries.',
+      'Responsive business website development, professional website design, and custom CMS portals built for speed, SEO readiness, and qualified enquiries worldwide.',
   },
   'custom-software-development': {
-    title: 'Custom Software Development Company India | Global Infosoft',
+    title: 'Bespoke & Custom Software Development Services | Global Infosoft',
     description:
-      'ISO-certified custom software development company in Jamshedpur, India building secure web apps, internal automation tools, and Laravel/PHP systems.',
+      'ISO-certified bespoke and custom software development services for growing businesses. Workflow automation, custom web applications, APIs, and outsourcing from India.',
   },
   'crm-erp-development': {
-    title: 'CRM & ERP Software Development Company India | Global Infosoft',
+    title: 'CRM & ERP Software Development Company | Global Infosoft',
     description:
-      'Custom CRM and ERP software development in India for SMEs, distributors, and manufacturers. Unify sales leads, inventory, purchasing, HRM, and reporting.',
+      'Custom CRM and ERP software development for SMEs, distributors, and manufacturers. Unify sales leads, inventory, purchasing, HRM, and reporting.',
   },
   'ecommerce-development': {
-    title: 'E-commerce Development Company | Online Stores | Global Infosoft',
+    title: 'E-commerce Website Development Company | Global Infosoft',
     description:
-      'Custom e-commerce website development with product catalogs, Cashfree, PayU & PayPal payment integration, inventory management, and technical SEO.',
+      'Custom e-commerce website development services with product catalogs, Cashfree, PayU & PayPal checkout integration, inventory tools, and technical SEO.',
   },
   'mobile-app-development': {
-    title: 'Mobile App Development Services | Android & iOS | Global Infosoft',
+    title: 'Mobile App Development Company | Android & iOS | Global Infosoft',
     description:
-      'Practical Android and iOS mobile app development for field teams, customer bookings, attendance check-ins, and business dashboards connected to your backend.',
+      'Custom Android and iOS mobile app development for field teams, customer bookings, attendance check-ins, and business dashboards connected to your backend.',
   },
   'school-management-software': {
-    title: 'School Management Software India | Global Infosoft',
+    title: 'School Management Software & School ERP | Global Infosoft',
     description:
-      'Complete school management software in India for admissions, student records, attendance, fee collection, examinations, staff payroll, and parent alerts.',
+      'Complete school management software and school ERP for admissions, student records, attendance, fee collection, examinations, payroll, and parent alerts.',
   },
   'digital-marketing': {
-    title: 'Digital Marketing & SEO Services India | Global Infosoft',
+    title: 'Digital Marketing & SEO Services for Businesses | Global Infosoft',
     description:
       'Ethical technical SEO, local search optimization, content marketing, and targeted digital campaigns built to attract qualified business enquiries worldwide.',
   },
   'tech-support': {
-    title: 'Remote IT Support Services | Online Tech Support | Global Infosoft',
+    title: 'Remote Technical Support & Computer Help | Global Infosoft',
     description:
-      'ISO 20000-1:2018 certified remote IT support and online technical assistance for websites, servers, custom software, biometric devices, and backups worldwide.',
+      'Get professional remote technical support for Windows PCs, laptops, software, email, printers, Wi-Fi and business IT issues. Request secure online computer assistance from Global Infosoft.',
+  },
+  'laravel-development': {
+    title: 'Laravel Development Company & Web App Services | Global Infosoft',
+    description:
+      'Custom Laravel development company in India building secure web applications, REST APIs, SaaS portals, and PHP upgrades for USA, Canada, UK, UAE & India clients.',
+  },
+  'software-development-for-usa': {
+    title: 'Custom Software Development Company USA | Global Infosoft',
+    description:
+      'India-based offshore custom software development company serving USA businesses remotely. Web apps, CRM/ERP, e-commerce, and Laravel engineering billed in USD.',
+  },
+  'software-development-for-canada': {
+    title: 'Custom Software Development Company Canada | Global Infosoft',
+    description:
+      'India-based offshore software development partner for Canadian SMEs and organisations. Web design, CRM/ERP, Laravel, and school software delivered remotely.',
+  },
+  'software-development-for-uk': {
+    title: 'Bespoke Software Development Company UK | Global Infosoft',
+    description:
+      'India-based bespoke software development company serving UK organisations remotely. Web design, e-commerce, CRM/ERP, Laravel, and school software with GMT/BST overlap.',
+  },
+  'software-development-for-uae': {
+    title: 'Software Development Company UAE & Dubai | Global Infosoft',
+    description:
+      'India-based software development company serving Dubai, Abu Dhabi & UAE remotely. Custom web apps, CRM/ERP, mobile apps, e-commerce, and IT support with 1.5-hour overlap.',
+  },
+  'tech-support/usa': {
+    title: 'Remote Technical Support USA | Windows & PC Help | Global Infosoft',
+    description:
+      'Independent remote technical support and online computer help for USA homes and small businesses. Windows 10/11, Outlook, Microsoft 365, printers, Wi-Fi & IT helpdesk.',
+  },
+  'tech-support/canada': {
+    title: 'Remote Technical Support Canada | Computer & IT Help | Global Infosoft',
+    description:
+      'Independent remote technical support and online PC troubleshooting for Canadian users and small businesses. Windows, Outlook, printers, Wi-Fi & IT support.',
+  },
+  'tech-support/australia': {
+    title: 'Remote Technical Support Australia | Windows & IT Help | Global Infosoft',
+    description:
+      'Independent remote technical support and online PC troubleshooting for Australia. Windows 10/11, laptops, Outlook, printers, Wi-Fi & small business IT helpdesk.',
+  },
+  'tech-support/uk': {
+    title: 'Remote Technical Support UK & London | IT Help | Global Infosoft',
+    description:
+      'Independent remote technical support and computer assistance for UK and London businesses and home users. Windows, Outlook, printers, Wi-Fi & IT helpdesk with GMT/BST overlap.',
+  },
+  'tech-support/uae': {
+    title: 'Remote Technical Support UAE & Dubai | IT Help | Global Infosoft',
+    description:
+      'Independent remote technical support and IT helpdesk services for Dubai, Abu Dhabi & UAE. Windows, laptop, Outlook, Microsoft 365, printer & Wi-Fi troubleshooting.',
   },
   admin: {
     title: 'Admin Console – Global Infosoft',

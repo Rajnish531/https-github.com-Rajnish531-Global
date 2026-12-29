@@ -1,7 +1,43 @@
 import React, { useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { SERVICE_LANDING_DATA, SERVICE_LANDING_ROUTES, type ServiceLandingRoute } from '../data/serviceLandingData';
+import {
+  INTERNATIONAL_LANDING_DATA,
+  INTERNATIONAL_LANDING_ROUTES,
+  type InternationalLandingRoute,
+} from '../data/internationalLandingData';
+import {
+  SERVICE_LANDING_DATA,
+  SERVICE_LANDING_ROUTES,
+  type ServiceLandingRoute,
+} from '../data/serviceLandingData';
 import { PAGE_SEO_MAP } from '../data/siteData';
+import {
+  SUPPORT_FAQS,
+  TECH_SUPPORT_REGION_DATA,
+  TECH_SUPPORT_REGION_ROUTES,
+  type TechSupportRegionRoute,
+} from '../data/techSupportData';
+
+const BASE_URL = 'https://www.globalinfosofts.com/';
+
+const SOFTWARE_HREFLANG_ALTERNATES: { hreflang: string; href: string }[] = [
+  { hreflang: 'x-default', href: BASE_URL },
+  { hreflang: 'en-IN', href: BASE_URL },
+  { hreflang: 'en-US', href: `${BASE_URL}#/software-development-for-usa` },
+  { hreflang: 'en-CA', href: `${BASE_URL}#/software-development-for-canada` },
+  { hreflang: 'en-GB', href: `${BASE_URL}#/software-development-for-uk` },
+  { hreflang: 'en-AE', href: `${BASE_URL}#/software-development-for-uae` },
+];
+
+const SUPPORT_HREFLANG_ALTERNATES: { hreflang: string; href: string }[] = [
+  { hreflang: 'x-default', href: `${BASE_URL}#/tech-support` },
+  { hreflang: 'en-IN', href: `${BASE_URL}#/tech-support` },
+  { hreflang: 'en-US', href: `${BASE_URL}#/tech-support/usa` },
+  { hreflang: 'en-CA', href: `${BASE_URL}#/tech-support/canada` },
+  { hreflang: 'en-AU', href: `${BASE_URL}#/tech-support/australia` },
+  { hreflang: 'en-GB', href: `${BASE_URL}#/tech-support/uk` },
+  { hreflang: 'en-AE', href: `${BASE_URL}#/tech-support/uae` },
+];
 
 function setMeta(attr: 'name' | 'property', key: string, content: string): void {
   let el = document.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null;
@@ -13,6 +49,10 @@ function setMeta(attr: 'name' | 'property', key: string, content: string): void 
   el.setAttribute('content', content);
 }
 
+function removeMeta(attr: 'name' | 'property', key: string): void {
+  document.querySelector(`meta[${attr}="${key}"]`)?.remove();
+}
+
 function setCanonical(href: string): void {
   let link = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
   if (!link) {
@@ -21,6 +61,18 @@ function setCanonical(href: string): void {
     document.head.appendChild(link);
   }
   link.setAttribute('href', href);
+}
+
+function setHreflangLinks(alternates: { hreflang: string; href: string }[] | null): void {
+  document.querySelectorAll('link[rel="alternate"][hreflang]').forEach((el) => el.remove());
+  if (!alternates) return;
+  for (const item of alternates) {
+    const link = document.createElement('link');
+    link.setAttribute('rel', 'alternate');
+    link.setAttribute('hreflang', item.hreflang);
+    link.setAttribute('href', item.href);
+    document.head.appendChild(link);
+  }
 }
 
 function setDynamicJsonLd(payload: Record<string, unknown> | null): void {
@@ -54,7 +106,8 @@ export const SeoHead: React.FC = () => {
 
     document.title = title;
     setMeta('name', 'description', description);
-    setMeta('name', 'keywords', seo.keywords);
+    // Do not emit <meta name="keywords"> — search engines ignore it.
+    removeMeta('name', 'keywords');
     setMeta('name', 'robots', robots);
 
     setMeta('property', 'og:title', title);
@@ -66,15 +119,133 @@ export const SeoHead: React.FC = () => {
       setMeta('name', 'twitter:site', seo.twitterHandle.trim());
     }
 
-    const baseUrl = 'https://www.globalinfosofts.com/';
-    const routeSlug = override?.slug?.trim() || route;
-    const canonicalUrl = route === 'home' ? baseUrl : `${baseUrl}#/${routeSlug}`;
+    // Consolidate /#/support onto canonical /#/tech-support to avoid duplicate indexing
+    const routeSlug = route === 'support' ? 'tech-support' : override?.slug?.trim() || route;
+    const canonicalUrl = route === 'home' ? BASE_URL : `${BASE_URL}#/${routeSlug}`;
     setMeta('property', 'og:url', canonicalUrl);
     setMeta('name', 'twitter:url', canonicalUrl);
     setCanonical(canonicalUrl);
 
+    const isInternationalLanding = INTERNATIONAL_LANDING_ROUTES.includes(
+      route as InternationalLandingRoute
+    );
+    const isSupportRegion = TECH_SUPPORT_REGION_ROUTES.includes(route as TechSupportRegionRoute);
+    const isSupportHub = route === 'tech-support' || route === 'support';
+
+    if (route === 'home' || isInternationalLanding) {
+      setHreflangLinks(SOFTWARE_HREFLANG_ALTERNATES);
+    } else if (isSupportHub || isSupportRegion) {
+      setHreflangLinks(SUPPORT_HREFLANG_ALTERNATES);
+    } else {
+      setHreflangLinks(null);
+    }
+
     if (route === 'admin' || route === 'home') {
       setDynamicJsonLd(null);
+      return;
+    }
+
+    if (isSupportHub) {
+      setDynamicJsonLd({
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
+              { '@type': 'ListItem', position: 2, name: 'Remote Technical Support', item: `${BASE_URL}#/tech-support` },
+            ],
+          },
+          {
+            '@type': 'Service',
+            name: 'Remote Technical Support & Computer Help',
+            serviceType: 'Independent Remote Technical Support Services',
+            description: PAGE_SEO_MAP['tech-support'].description,
+            url: `${BASE_URL}#/tech-support`,
+            provider: { '@id': `${BASE_URL}#organization` },
+            areaServed: ['India', 'United States', 'Canada', 'Australia', 'United Kingdom', 'United Arab Emirates'],
+          },
+          {
+            '@type': 'FAQPage',
+            mainEntity: SUPPORT_FAQS.map((faq) => ({
+              '@type': 'Question',
+              name: faq.question,
+              acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+            })),
+          },
+        ],
+      });
+      return;
+    }
+
+    if (isSupportRegion) {
+      const reg = TECH_SUPPORT_REGION_DATA[route as TechSupportRegionRoute];
+      setDynamicJsonLd({
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
+              { '@type': 'ListItem', position: 2, name: 'Remote Technical Support', item: `${BASE_URL}#/tech-support` },
+              { '@type': 'ListItem', position: 3, name: reg.countryLabel, item: canonicalUrl },
+            ],
+          },
+          {
+            '@type': 'Service',
+            name: reg.h1,
+            serviceType: 'Independent Remote Technical Support Services',
+            description: reg.metaDescription,
+            url: canonicalUrl,
+            inLanguage: reg.hreflang,
+            provider: { '@id': `${BASE_URL}#organization` },
+            areaServed: { '@type': 'Place', name: reg.countryLabel },
+          },
+          {
+            '@type': 'FAQPage',
+            mainEntity: reg.faqs.map((faq) => ({
+              '@type': 'Question',
+              name: faq.question,
+              acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+            })),
+          },
+        ],
+      });
+      return;
+    }
+
+    if (isInternationalLanding) {
+      const intl = INTERNATIONAL_LANDING_DATA[route as InternationalLandingRoute];
+      setDynamicJsonLd({
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
+              { '@type': 'ListItem', position: 2, name: intl.countryLabel, item: canonicalUrl },
+            ],
+          },
+          {
+            '@type': 'Service',
+            name: intl.h1,
+            serviceType: 'Custom Software & Web Development Services',
+            description: intl.metaDescription,
+            url: canonicalUrl,
+            inLanguage: intl.hreflang,
+            provider: { '@id': `${BASE_URL}#organization` },
+            areaServed: { '@type': 'Country', name: intl.countryLabel },
+          },
+          {
+            '@type': 'FAQPage',
+            mainEntity: intl.faqs.map((faq) => ({
+              '@type': 'Question',
+              name: faq.question,
+              acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+            })),
+          },
+        ],
+      });
       return;
     }
 
@@ -87,8 +258,8 @@ export const SeoHead: React.FC = () => {
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: baseUrl },
-              { '@type': 'ListItem', position: 2, name: 'Services', item: `${baseUrl}#/services` },
+              { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
+              { '@type': 'ListItem', position: 2, name: 'Services', item: `${BASE_URL}#/services` },
               { '@type': 'ListItem', position: 3, name: svc.name, item: canonicalUrl },
             ],
           },
@@ -98,8 +269,16 @@ export const SeoHead: React.FC = () => {
             serviceType: svc.serviceType,
             description: svc.metaDescription,
             url: canonicalUrl,
-            provider: { '@id': `${baseUrl}#organization` },
-            areaServed: ['India', 'United Kingdom', 'United States', 'Canada', 'Australia', 'Europe'],
+            provider: { '@id': `${BASE_URL}#organization` },
+            areaServed: [
+              'India',
+              'United States',
+              'Canada',
+              'United Kingdom',
+              'United Arab Emirates',
+              'Australia',
+              'Europe',
+            ],
           },
           {
             '@type': 'FAQPage',
@@ -118,7 +297,7 @@ export const SeoHead: React.FC = () => {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: baseUrl },
+        { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
         { '@type': 'ListItem', position: 2, name: title.split('–')[0].trim(), item: canonicalUrl },
       ],
     });

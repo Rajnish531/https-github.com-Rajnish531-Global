@@ -173,6 +173,15 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <a
+                  href="#/laravel-development"
+                  onClick={go('laravel-development')}
+                  className="hover:text-white transition-colors"
+                >
+                  Laravel Development
+                </a>
+              </li>
+              <li>
+                <a
                   href="#/crm-erp-development"
                   onClick={go('crm-erp-development')}
                   className="hover:text-white transition-colors"
@@ -272,11 +281,41 @@ export const Footer: React.FC = () => {
         </div>
 
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-light-on-primary-container/75">
-          <p>
-            © 2026 Global Infosoft. All rights reserved.{' '}
-            <span className="text-light-on-primary-container/60">
-              Serving India • UK • USA • Canada • Australia • Europe
-            </span>
+          <p className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1">
+            <span>© 2026 Global Infosoft Inc.</span>
+            <span className="text-light-on-primary-container/50">|</span>
+            <span className="text-light-on-primary-container/70">Regions:</span>
+            <a
+              href="#/software-development-for-usa"
+              onClick={go('software-development-for-usa')}
+              className="hover:text-white underline-offset-2 hover:underline transition-colors"
+            >
+              USA
+            </a>
+            <span aria-hidden="true" className="text-light-on-primary-container/40">•</span>
+            <a
+              href="#/software-development-for-canada"
+              onClick={go('software-development-for-canada')}
+              className="hover:text-white underline-offset-2 hover:underline transition-colors"
+            >
+              Canada
+            </a>
+            <span aria-hidden="true" className="text-light-on-primary-container/40">•</span>
+            <a
+              href="#/software-development-for-uk"
+              onClick={go('software-development-for-uk')}
+              className="hover:text-white underline-offset-2 hover:underline transition-colors"
+            >
+              UK
+            </a>
+            <span aria-hidden="true" className="text-light-on-primary-container/40">•</span>
+            <a
+              href="#/software-development-for-uae"
+              onClick={go('software-development-for-uae')}
+              className="hover:text-white underline-offset-2 hover:underline transition-colors"
+            >
+              UAE
+            </a>
           </p>
           <div className="flex items-center gap-6">
             <a

@@ -13,6 +13,10 @@ import {
   SERVICE_LANDING_ROUTES,
   type ServiceLandingRoute,
 } from './data/serviceLandingData';
+import {
+  INTERNATIONAL_LANDING_ROUTES,
+  type InternationalLandingRoute,
+} from './data/internationalLandingData';
 import { AboutPage } from './pages/AboutPage';
 import { AdminPage } from './pages/AdminPage';
 import { BlogPage } from './pages/BlogPage';
@@ -20,12 +24,17 @@ import { CareersPage } from './pages/CareersPage';
 import { ContactPage } from './pages/ContactPage';
 import { HomePage } from './pages/HomePage';
 import { IndustriesPage } from './pages/IndustriesPage';
+import { InternationalLandingPage } from './pages/InternationalLandingPage';
 import { PaymentsPage } from './pages/PaymentsPage';
 import { PortfolioPage } from './pages/PortfolioPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { ServiceLandingPage } from './pages/ServiceLandingPage';
 import { ServicesPage } from './pages/ServicesPage';
-import { SupportPage } from './pages/SupportPage';
+import { TechSupportHubPage } from './pages/TechSupportHubPage';
+import {
+  TECH_SUPPORT_REGION_ROUTES,
+  type TechSupportRegionRoute,
+} from './data/techSupportData';
 
 const AppRouter: React.FC = () => {
   const { route } = useApp();
@@ -40,8 +49,14 @@ const AppRouter: React.FC = () => {
   }
 
   let activePage: React.ReactNode;
-  if (SERVICE_LANDING_ROUTES.includes(route as ServiceLandingRoute)) {
+  if (route === 'tech-support' || route === 'support') {
+    activePage = <TechSupportHubPage />;
+  } else if (TECH_SUPPORT_REGION_ROUTES.includes(route as TechSupportRegionRoute)) {
+    activePage = <TechSupportHubPage regionRoute={route as TechSupportRegionRoute} />;
+  } else if (SERVICE_LANDING_ROUTES.includes(route as ServiceLandingRoute)) {
     activePage = <ServiceLandingPage route={route as ServiceLandingRoute} />;
+  } else if (INTERNATIONAL_LANDING_ROUTES.includes(route as InternationalLandingRoute)) {
+    activePage = <InternationalLandingPage route={route as InternationalLandingRoute} />;
   } else {
     switch (route) {
       case 'about':
@@ -64,9 +79,6 @@ const AppRouter: React.FC = () => {
         break;
       case 'contact':
         activePage = <ContactPage />;
-        break;
-      case 'support':
-        activePage = <SupportPage />;
         break;
       case 'payments':
         activePage = <PaymentsPage />;

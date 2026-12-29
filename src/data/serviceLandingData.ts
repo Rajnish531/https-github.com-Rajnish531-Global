@@ -9,7 +9,8 @@ export type ServiceLandingRoute =
   | 'mobile-app-development'
   | 'school-management-software'
   | 'digital-marketing'
-  | 'tech-support';
+  | 'tech-support'
+  | 'laravel-development';
 
 export interface ServiceFaqItem {
   question: string;
@@ -56,29 +57,32 @@ export const SERVICE_LANDING_ROUTES: ServiceLandingRoute[] = [
   'school-management-software',
   'digital-marketing',
   'tech-support',
+  'laravel-development',
 ];
 
 export const SERVICE_LANDING_DATA: Record<ServiceLandingRoute, ServiceLandingConfig> = {
   'website-development': {
     route: 'website-development',
     name: 'Website Development',
-    metaTitle: 'Website Development Company in Jamshedpur & India | Global Infosoft',
+    metaTitle: 'Website Development Company & Design Services | Global Infosoft',
     metaDescription:
-      'Professional business website development in Jamshedpur, India for global SMEs. Fast, mobile-responsive, SEO-ready corporate sites built to generate enquiries.',
-    eyebrow: 'Web Engineering • Jamshedpur & Worldwide',
-    h1: 'Business Website Development Built for Speed, Clarity & Enquiries',
+      'Responsive business website development, professional website design, and custom CMS portals built for speed, SEO readiness, and qualified enquiries worldwide.',
+    eyebrow: 'Web Engineering • Global SMEs & Startups',
+    h1: 'Website Development Company for Business Growth & Enquiries',
     intro:
-      'Global Infosoft designs and builds responsive corporate websites, service landing pages, and content-managed portals for businesses in Jamshedpur, across India, and internationally.',
+      'Global Infosoft delivers professional website design and development services — responsive corporate websites, startup sites, and custom CMS portals built from Jamshedpur, India for domestic and international clients.',
     overviewHeading: 'Structured Websites That Support Business Growth',
     overviewBody: [
       'A business website should explain what you offer within seconds, work reliably on mobile phones, and make it straightforward for qualified prospects to request a quotation or book a call.',
-      'Our team builds clean semantic markup, accessible navigation, structured metadata, and maintainable CMS controls so your website stays easy to update as your company grows across India, the UK, USA, Canada, Australia, and Europe.',
+      'Our team builds clean semantic markup, accessible navigation, structured metadata, and maintainable CMS controls so your website stays easy to update as your company grows across India, the USA, Canada, the UK, and the UAE.',
     ],
     serviceType: 'Website Development Services',
     keywords: [
-      'Website Development Company in Jamshedpur',
-      'Website Designing Company in Jamshedpur',
-      'Corporate Website Development India',
+      'website development company',
+      'business website development',
+      'professional website design',
+      'custom website development',
+      'responsive website development',
     ],
     image: IMAGES.serviceWebsiteDev,
     imageAlt: 'Global Infosoft developer building a responsive business website',
@@ -152,24 +156,25 @@ export const SERVICE_LANDING_DATA: Record<ServiceLandingRoute, ServiceLandingCon
   'custom-software-development': {
     route: 'custom-software-development',
     name: 'Custom Software Development',
-    metaTitle: 'Custom Software Development Company India | Global Infosoft',
+    metaTitle: 'Bespoke & Custom Software Development Services | Global Infosoft',
     metaDescription:
-      'ISO-certified custom software development company in Jamshedpur, India building secure web apps, internal automation tools, and Laravel/PHP business systems.',
+      'ISO-certified bespoke and custom software development services for growing businesses. Workflow automation, custom web applications, APIs, and outsourcing from India.',
     eyebrow: 'Bespoke Engineering • ISO 9001 & 27001 Certified',
-    h1: 'Custom Software Development Tailored to Your Exact Workflows',
+    h1: 'Bespoke & Custom Software Development for Growing Businesses',
     intro:
-      'When spreadsheets and generic off-the-shelf software slow your operations down, Global Infosoft engineers dependable web and internal applications around your rules, user roles, and reporting needs.',
+      'When spreadsheets and generic off-the-shelf tools slow your operations down, Global Infosoft engineers dependable custom business software solutions around your rules, user roles, and reporting needs.',
     overviewHeading: 'Software Shaped Around How Your Team Actually Works',
     overviewBody: [
-      'Growing organizations frequently juggle disconnected spreadsheets, manual approvals, and duplicated data entry. Bespoke software unifies those tasks inside one secure system with clear permissions and auditability.',
-      'As an ISO 9001:2015, ISO 27001:2022, and ISO 20000-1:2018 certified software company in Jamshedpur, India, we follow structured discovery, milestone reviews, security validation, and post-launch support for domestic and international SMEs.',
+      'Growing organizations frequently juggle disconnected spreadsheets, manual approvals, and duplicated data entry. Bespoke software development unifies those tasks inside one secure system with clear permissions and auditability.',
+      'As an ISO 9001:2015, ISO 27001:2022, and ISO 20000-1:2018 certified team in Jamshedpur, India, we deliver affordable custom software development for small businesses and enterprise software solutions through structured milestone outsourcing.',
     ],
     serviceType: 'Custom Software Development Services',
     keywords: [
-      'Custom Software Development Company India',
-      'Software Development Company in Jamshedpur',
-      'Laravel Development Company India',
-      'Custom Software Development Services',
+      'custom software development',
+      'bespoke software development',
+      'business software development',
+      'enterprise software solutions',
+      'software development outsourcing',
     ],
     image: IMAGES.solutionCustomDev,
     imageAlt: 'Software engineering team planning a custom web application',
@@ -232,8 +237,8 @@ export const SERVICE_LANDING_DATA: Record<ServiceLandingRoute, ServiceLandingCon
       note: 'Reference demonstration blueprint reflecting our production software patterns.',
     },
     relatedRoutes: [
+      { route: 'laravel-development', label: 'Laravel Development', summary: 'Dedicated Laravel web applications, APIs & PHP modernization.' },
       { route: 'crm-erp-development', label: 'CRM & ERP Development', summary: 'Lead pipelines, inventory, purchasing & cross-department reporting.' },
-      { route: 'school-management-software', label: 'School Management Software', summary: 'Admissions, fees, exams, and attendance administration.' },
       { route: 'tech-support', label: 'Online Technical Support', summary: 'Ongoing updates, troubleshooting, and system upkeep.' },
     ],
     ctaLabel: 'Scope Your Custom Software',
@@ -779,5 +784,97 @@ export const SERVICE_LANDING_DATA: Record<ServiceLandingRoute, ServiceLandingCon
     ],
     ctaLabel: 'Open Support Desk',
     defaultInterest: 'Online Technical Support',
+  },
+
+  'laravel-development': {
+    route: 'laravel-development',
+    name: 'Laravel Development',
+    metaTitle: 'Laravel Development Company & Web App Services | Global Infosoft',
+    metaDescription:
+      'Custom Laravel development company in India building secure web applications, REST APIs, SaaS portals, and PHP upgrades for USA, Canada, UK, UAE & India clients.',
+    eyebrow: 'PHP & Laravel Engineering • APIs, Portals & Modernization',
+    h1: 'Laravel Development Company for Secure Web Applications',
+    intro:
+      'Global Infosoft builds maintainable Laravel web applications, customer portals, REST APIs, and custom admin backends — helping businesses modernize legacy PHP systems and launch reliable software faster.',
+    overviewHeading: 'Clean Laravel Architecture Built for Long-Term Maintenance',
+    overviewBody: [
+      'Laravel remains one of the most dependable PHP frameworks for business dashboards, multi-role portals, CRM/ERP modules, and API-driven applications because of its structured routing, authentication, queues, and database migration tooling.',
+      'Our Laravel developers follow clear MVC conventions, parameterized Eloquent queries, automated validation, and documented deployment workflows so internal teams or future maintainers can extend your application without rewriting it.',
+    ],
+    serviceType: 'Laravel Web Application Development Services',
+    keywords: [
+      'Laravel development company',
+      'Laravel web application development',
+      'Laravel developers',
+      'custom Laravel development',
+      'Laravel web application development services',
+    ],
+    image: IMAGES.heroWorkplace,
+    imageAlt: 'Laravel developer building a custom PHP web application and REST API backend',
+    benefits: [
+      {
+        title: 'Structured Security Practices',
+        description:
+          'Built-in CSRF protection, hashed authentication, role-based middleware, and parameterized Eloquent queries reduce common web vulnerabilities.',
+      },
+      {
+        title: 'Seamless API & Gateway Integrations',
+        description:
+          'Connect Cashfree, PayU, PayPal, CRM webhooks, SMS providers, email relays, and mobile apps through clean RESTful Laravel endpoints.',
+      },
+      {
+        title: 'Legacy PHP Upgrade Paths',
+        description:
+          'Migrate aging Core PHP or outdated Laravel codebases onto supported PHP 8.x and modern Laravel releases with minimal operational disruption.',
+      },
+      {
+        title: 'Full Source Code Ownership',
+        description:
+          'Clean Git repositories, environment templates, database seeders, and deployment notes handed directly to your organization.',
+      },
+    ],
+    features: [
+      'Custom Laravel Web Application Development',
+      'REST API Design & Third-Party Integrations',
+      'Multi-Tenant SaaS & Client Portal Engineering',
+      'Legacy PHP to Modern Laravel Migration',
+      'Role-Based Admin Panels & Approval Workflows',
+      'MySQL / PostgreSQL Schema Design & Optimization',
+      'Background Queues, Scheduled Jobs & Notifications',
+      'Post-Launch Maintenance & Version Upgrades',
+    ],
+    technologies: ['Laravel', 'PHP 8.x', 'MySQL', 'PostgreSQL', 'REST APIs', 'React / Livewire', 'Tailwind CSS', 'Linux / cPanel'],
+    faqs: [
+      {
+        question: 'When should we choose custom Laravel development over WordPress?',
+        answer:
+          'WordPress works well for content-heavy marketing sites and simple blogs. Custom Laravel development is the better fit when you need multi-role user dashboards, complex business rules, custom billing workflows, inventory logic, or API integrations powering mobile apps.',
+      },
+      {
+        question: 'Can you upgrade or maintain an existing Laravel application?',
+        answer:
+          'Yes. We audit your current Laravel version, PHP runtime, composer dependencies, database queries, and security headers before proposing a phased upgrade and bug-fix plan.',
+      },
+      {
+        question: 'Can international teams hire your Laravel developers remotely?',
+        answer:
+          'Yes. We provide milestone-based custom Laravel development services for businesses across the USA, Canada, UK, UAE, and India using scheduled video calls, Git workflows, and private staging servers.',
+      },
+    ],
+    relatedCaseStudy: {
+      title: 'Custom Laravel Business Portal Blueprint',
+      label: 'Demonstration Showcase',
+      objective: 'Replace fragmented spreadsheets and an aging PHP admin panel with a clean Laravel portal supporting role-based access, approvals, and API reporting.',
+      solution: 'Structured Eloquent models, REST endpoints, queued email alerts, validated forms, and automated CSV/PDF exports deployable on standard Linux cloud or cPanel hosting.',
+      stack: 'Laravel • PHP 8.x • MySQL • Tailwind CSS • REST APIs',
+      note: 'Reference demonstration blueprint reflecting our Laravel engineering standard.',
+    },
+    relatedRoutes: [
+      { route: 'custom-software-development', label: 'Custom Software Development', summary: 'Broader bespoke systems and workflow automation planning.' },
+      { route: 'crm-erp-development', label: 'CRM & ERP Development', summary: 'Custom sales pipelines, inventory, and operations platforms.' },
+      { route: 'ecommerce-development', label: 'E-commerce Development', summary: 'Custom online stores, catalogs, and payment workflows.' },
+    ],
+    ctaLabel: 'Request Laravel Estimate',
+    defaultInterest: 'Custom Software Development',
   },
 };

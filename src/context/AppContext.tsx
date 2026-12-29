@@ -166,6 +166,16 @@ const VALID_ROUTES: PageRoute[] = [
   'school-management-software',
   'digital-marketing',
   'tech-support',
+  'laravel-development',
+  'software-development-for-usa',
+  'software-development-for-canada',
+  'software-development-for-uk',
+  'software-development-for-uae',
+  'tech-support/usa',
+  'tech-support/canada',
+  'tech-support/australia',
+  'tech-support/uk',
+  'tech-support/uae',
 ];
 
 function parseHash(): { route: PageRoute; anchor?: string } {

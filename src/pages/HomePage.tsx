@@ -320,11 +320,12 @@ export const HomePage: React.FC = () => {
                 <span>Innovating Digital Future • ISO Certified</span>
               </div>
               <h1 className="font-headline font-semibold text-[34px] leading-[40px] sm:text-[46px] sm:leading-[52px] lg:text-[50px] lg:leading-[56px] text-light-primary tracking-tight">
-                {homeOverride?.title || 'Website & Custom Software Development for Growing Businesses.'}
+                {homeOverride?.title ||
+                  'Custom Software Development Company & Business Automation Solutions.'}
               </h1>
               <p className="text-base sm:text-body-lg text-light-on-surface-variant max-w-xl leading-relaxed">
                 {homeOverride?.subtitle ||
-                  'Global Infosoft builds professional business websites, eCommerce platforms and custom CRM/ERP software to help businesses improve operations, automate workflows and grow digitally.'}
+                  'Global Infosoft is an India-based website development and offshore software development company building custom web applications, eCommerce stores, and CRM/ERP platforms for growing businesses in India, the USA, Canada, the UK, and the UAE.'}
               </p>
               <div className="flex flex-wrap items-center gap-3.5 pt-2">
                 <button
@@ -387,7 +388,7 @@ export const HomePage: React.FC = () => {
               </button>
             </div>
 
-            <div className="lg:col-span-6 relative animate-fade-up-delay">
+            <div className="lg:col-span-6 relative animate-fade-up-delay space-y-3">
               {homeOverride?.heroImage ? (
                 <div className="aspect-[4/3] rounded-[12px] overflow-hidden border border-light-outline-variant/70 shadow-lg bg-light-surface-container-low">
                   <SafeImage
@@ -399,6 +400,31 @@ export const HomePage: React.FC = () => {
               ) : (
                 <GlobalReachMap />
               )}
+              <div className="flex flex-wrap items-center justify-center lg:justify-between gap-2 px-1 text-xs">
+                <span className="font-semibold text-light-on-surface-variant">
+                  Remote Delivery Pages:
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {[
+                    { route: 'software-development-for-usa' as const, label: 'USA' },
+                    { route: 'software-development-for-canada' as const, label: 'Canada' },
+                    { route: 'software-development-for-uk' as const, label: 'UK' },
+                    { route: 'software-development-for-uae' as const, label: 'UAE' },
+                  ].map((m) => (
+                    <a
+                      key={m.route}
+                      href={`#/${m.route}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigate(m.route);
+                      }}
+                      className="px-2.5 py-1 rounded-[4px] bg-light-surface border border-light-outline-variant/80 text-light-primary font-semibold hover:border-light-secondary hover:text-light-secondary transition-colors"
+                    >
+                      {m.label}
+                    </a>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </div>
