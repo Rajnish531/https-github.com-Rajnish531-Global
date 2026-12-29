@@ -112,7 +112,11 @@ export const CareersPage: React.FC = () => {
   const resumeInputRef = useRef<HTMLInputElement | null>(null);
   const [coverNote, setCoverNote] = useState('');
   const [formError, setFormError] = useState('');
-  const [submittedApp, setSubmittedApp] = useState<JobApplication | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submittedApp, setSubmittedApp] = useState<Pick<
+    JobApplication,
+    'id' | 'jobTitle' | 'applicantName' | 'resumeName' | 'status' | 'submittedAt'
+  > | null>(null);
 
   const activeJobs = useMemo(() => jobOpenings.filter((j) => j.active), [jobOpenings]);
 
@@ -187,9 +191,9 @@ export const CareersPage: React.FC = () => {
     reader.readAsDataURL(file);
   };
 
-  const handleSubmitApplication = (e: React.FormEvent) => {
+  const handleSubmitApplication = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!applyTarget) return;
+    if (!applyTarget || submitting) return;
     setFormError('');
 
     const cleanName = applicantName.trim();
@@ -214,29 +218,45 @@ export const CareersPage: React.FC = () => {
       return;
     }
 
-    const saved = addJobApplication({
-      jobId: applyTarget.jobId,
-      jobTitle: applyTarget.jobTitle,
-      applicantName: cleanName,
-      email: cleanEmail,
-      phone: cleanPhone,
-      location: cleanLocation,
-      portfolioUrl: cleanPortfolio || undefined,
-      resumeName: resumeFile?.name,
-      resumeType: resumeFile?.type,
-      resumeSize: resumeFile?.size,
-      resumeDataUrl: resumeFile?.dataUrl,
-      coverNote: cleanCover,
-    });
+    setSubmitting(true);
+    try {
+      const saved = await addJobApplication({
+        jobId: applyTarget.jobId,
+        jobTitle: applyTarget.jobTitle,
+        applicantName: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone,
+        location: cleanLocation,
+        portfolioUrl: cleanPortfolio || undefined,
+        resumeName: resumeFile?.name,
+        resumeType: resumeFile?.type,
+        resumeSize: resumeFile?.size,
+        resumeDataUrl: resumeFile?.dataUrl,
+        coverNote: cleanCover,
+      });
 
-    setSubmittedApp(saved);
-    setApplicantName('');
-    setEmail('');
-    setPhone('');
-    setLocation('');
-    setPortfolioUrl('');
-    clearResumeFile();
-    setCoverNote('');
+      setSubmittedApp({
+        id: saved.id,
+        jobTitle: saved.jobTitle,
+        applicantName: cleanName,
+        resumeName: resumeFile?.name,
+        status: saved.status,
+        submittedAt: saved.submittedAt,
+      });
+      setApplicantName('');
+      setEmail('');
+      setPhone('');
+      setLocation('');
+      setPortfolioUrl('');
+      clearResumeFile();
+      setCoverNote('');
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : 'Unable to submit your application right now. Please try again.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const scrollToOpenings = () => {
@@ -814,10 +834,11 @@ export const CareersPage: React.FC = () => {
                   </button>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container cursor-pointer"
+                    disabled={submitting}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container disabled:opacity-60 cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    Submit Application
+                    {submitting ? 'Submitting...' : 'Submit Application'}
                   </button>
                 </div>
               </form>

@@ -126,7 +126,10 @@ export const VisualPageEditorPanel: React.FC = () => {
 
   const [selectedPage, setSelectedPage] = useState<PageRoute>('home');
   const [form, setForm] = useState<PageContentOverride>({});
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState('');
   const [mediaOpen, setMediaOpen] = useState(false);
@@ -135,18 +138,51 @@ export const VisualPageEditorPanel: React.FC = () => {
 
   useEffect(() => {
     setForm(pageOverrides[selectedPage] || {});
+    setDirty(false);
     setAiError('');
+    setSaveError('');
     setSaved(false);
   }, [selectedPage, pageOverrides]);
 
-  const handleSave = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty]);
+
+  const updateForm = (next: PageContentOverride) => {
+    setForm(next);
+    setDirty(true);
+    setSaved(false);
+    setSaveError('');
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    updatePageOverride(selectedPage, {
-      ...form,
-      slug: form.slug ? slugify(form.slug) : undefined,
-    });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
+    if (saving) return;
+    setSaving(true);
+    setSaveError('');
+    setSaved(false);
+    try {
+      const savedOverride = await updatePageOverride(selectedPage, {
+        ...form,
+        slug: form.slug ? slugify(form.slug) : undefined,
+      });
+      setForm(savedOverride);
+      setDirty(false);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3500);
+    } catch (err) {
+      setSaveError(
+        err instanceof Error ? err.message : 'Unable to save changes. Please try again.'
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleAiGeneratePage = async () => {
@@ -155,15 +191,15 @@ export const VisualPageEditorPanel: React.FC = () => {
     try {
       const topic = `${meta.label} for Global Infosoft (${form.title || meta.defaultTitle})`;
       const res = await aiWriteContent({ topic, kind: 'page', language: 'English', tone: 'Executive' });
-      setForm((prev) => ({
-        ...prev,
-        title: res.title || prev.title,
-        subtitle: res.excerpt || prev.subtitle,
-        primaryBtnLabel: res.ctaLabel || prev.primaryBtnLabel,
-        metaTitle: res.metaTitle || prev.metaTitle,
-        metaDescription: res.metaDescription || prev.metaDescription,
-        slug: res.slug || prev.slug,
-      }));
+      updateForm({
+        ...form,
+        title: res.title || form.title,
+        subtitle: res.excerpt || form.subtitle,
+        primaryBtnLabel: res.ctaLabel || form.primaryBtnLabel,
+        metaTitle: res.metaTitle || form.metaTitle,
+        metaDescription: res.metaDescription || form.metaDescription,
+        slug: res.slug || form.slug,
+      });
     } catch (err) {
       setAiError(err instanceof Error ? err.message : 'AI generation failed.');
     } finally {
@@ -177,7 +213,7 @@ export const VisualPageEditorPanel: React.FC = () => {
     setAiError('');
     try {
       const updated = await aiRewriteText(source, mode);
-      setForm((prev) => ({ ...prev, subtitle: updated }));
+      updateForm({ ...form, subtitle: updated });
     } catch (err) {
       setAiError(err instanceof Error ? err.message : 'AI rewrite failed.');
     } finally {
@@ -193,12 +229,12 @@ export const VisualPageEditorPanel: React.FC = () => {
         form.title || meta.defaultTitle,
         form.subtitle || meta.defaultSubtitle
       );
-      setForm((prev) => ({
-        ...prev,
+      updateForm({
+        ...form,
         metaTitle: res.metaTitle,
         metaDescription: res.metaDescription,
         slug: res.slug,
-      }));
+      });
     } catch (err) {
       setAiError(err instanceof Error ? err.message : 'AI SEO generation failed.');
     } finally {
@@ -263,6 +299,15 @@ export const VisualPageEditorPanel: React.FC = () => {
             </button>
           </div>
 
+          {saveError && (
+            <div
+              role="alert"
+              className="rounded-[6px] bg-light-error-container/50 border border-light-error/30 px-3.5 py-2 text-xs font-semibold text-light-error"
+            >
+              {saveError}
+            </div>
+          )}
+
           {aiError && (
             <div className="rounded-[6px] bg-light-error-container/50 border border-light-error/30 px-3.5 py-2 text-xs font-semibold text-light-error">
               {aiError}
@@ -276,7 +321,7 @@ export const VisualPageEditorPanel: React.FC = () => {
             <input
               type="text"
               value={form.title ?? ''}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              onChange={(e) => updateForm({ ...form, title: e.target.value })}
               placeholder={meta.defaultTitle}
               className="w-full rounded-[4px] text-sm bg-white"
             />
@@ -318,7 +363,7 @@ export const VisualPageEditorPanel: React.FC = () => {
             <textarea
               rows={3}
               value={form.subtitle ?? ''}
-              onChange={(e) => setForm({ ...form, subtitle: e.target.value })}
+              onChange={(e) => updateForm({ ...form, subtitle: e.target.value })}
               placeholder={meta.defaultSubtitle}
               className="w-full rounded-[4px] text-sm bg-white resize-none"
             />
@@ -333,7 +378,7 @@ export const VisualPageEditorPanel: React.FC = () => {
               <input
                 type="text"
                 value={form.primaryBtnLabel ?? ''}
-                onChange={(e) => setForm({ ...form, primaryBtnLabel: e.target.value })}
+                onChange={(e) => updateForm({ ...form, primaryBtnLabel: e.target.value })}
                 placeholder="Default label"
                 className="w-full rounded-[4px] text-xs bg-white"
               />
@@ -345,7 +390,7 @@ export const VisualPageEditorPanel: React.FC = () => {
               <select
                 value={form.primaryBtnRoute || ''}
                 onChange={(e) =>
-                  setForm({
+                  updateForm({
                     ...form,
                     primaryBtnRoute: (e.target.value || undefined) as PageRoute | undefined,
                   })
@@ -371,7 +416,7 @@ export const VisualPageEditorPanel: React.FC = () => {
                 <input
                   type="text"
                   value={form.secondaryBtnLabel ?? ''}
-                  onChange={(e) => setForm({ ...form, secondaryBtnLabel: e.target.value })}
+                  onChange={(e) => updateForm({ ...form, secondaryBtnLabel: e.target.value })}
                   placeholder="Default secondary button"
                   className="w-full rounded-[4px] text-xs bg-white"
                 />
@@ -383,7 +428,7 @@ export const VisualPageEditorPanel: React.FC = () => {
                 <select
                   value={form.secondaryBtnRoute || ''}
                   onChange={(e) =>
-                    setForm({
+                    updateForm({
                       ...form,
                       secondaryBtnRoute: (e.target.value || undefined) as PageRoute | undefined,
                     })
@@ -420,7 +465,7 @@ export const VisualPageEditorPanel: React.FC = () => {
                 {form.heroImage && (
                   <button
                     type="button"
-                    onClick={() => setForm({ ...form, heroImage: undefined })}
+                    onClick={() => updateForm({ ...form, heroImage: undefined })}
                     className="text-xs font-semibold text-light-error cursor-pointer"
                   >
                     Use Default Image
@@ -454,7 +499,7 @@ export const VisualPageEditorPanel: React.FC = () => {
                 <input
                   type="text"
                   value={form.metaTitle ?? ''}
-                  onChange={(e) => setForm({ ...form, metaTitle: e.target.value })}
+                  onChange={(e) => updateForm({ ...form, metaTitle: e.target.value })}
                   placeholder="Auto or custom title (max 60 chars)"
                   className="w-full rounded-[4px] text-xs bg-white"
                 />
@@ -466,7 +511,7 @@ export const VisualPageEditorPanel: React.FC = () => {
                 <input
                   type="text"
                   value={form.slug ?? ''}
-                  onChange={(e) => setForm({ ...form, slug: e.target.value })}
+                  onChange={(e) => updateForm({ ...form, slug: e.target.value })}
                   placeholder={selectedPage}
                   className="w-full rounded-[4px] text-xs bg-white font-mono"
                 />
@@ -479,7 +524,7 @@ export const VisualPageEditorPanel: React.FC = () => {
               <textarea
                 rows={2}
                 value={form.metaDescription ?? ''}
-                onChange={(e) => setForm({ ...form, metaDescription: e.target.value })}
+                onChange={(e) => updateForm({ ...form, metaDescription: e.target.value })}
                 placeholder="Search snippet description (125–158 chars)"
                 className="w-full rounded-[4px] text-xs bg-white resize-none"
               />
@@ -490,24 +535,42 @@ export const VisualPageEditorPanel: React.FC = () => {
             <div className="flex items-center gap-3">
               <button
                 type="submit"
-                className="px-6 py-2.5 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container transition-colors cursor-pointer"
+                disabled={saving}
+                className="px-6 py-2.5 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container disabled:opacity-60 transition-colors cursor-pointer"
               >
-                Publish Changes Live
+                {saving ? 'Saving...' : 'Publish Changes Live'}
               </button>
               {saved && (
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-success">
                   <CheckCircle2 className="w-4 h-4" />
-                  Saved &amp; live
+                  Changes saved successfully.
                 </span>
+              )}
+              {dirty && !saved && !saving && (
+                <span className="text-[11px] font-semibold text-warning">Unsaved changes</span>
               )}
             </div>
             <button
               type="button"
-              onClick={() => {
-                resetPageOverride(selectedPage);
-                setForm({});
+              disabled={saving}
+              onClick={async () => {
+                setSaving(true);
+                setSaveError('');
+                try {
+                  await resetPageOverride(selectedPage);
+                  setForm({});
+                  setDirty(false);
+                  setSaved(true);
+                  setTimeout(() => setSaved(false), 2500);
+                } catch (err) {
+                  setSaveError(
+                    err instanceof Error ? err.message : 'Unable to save changes. Please try again.'
+                  );
+                } finally {
+                  setSaving(false);
+                }
               }}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-light-on-surface-variant hover:text-light-error cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-light-on-surface-variant hover:text-light-error disabled:opacity-50 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reset to Default
@@ -561,7 +624,15 @@ export const VisualPageEditorPanel: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={resetHomeSections}
+                onClick={async () => {
+                  try {
+                    await resetHomeSections();
+                    setSaved(true);
+                    setTimeout(() => setSaved(false), 2500);
+                  } catch (err) {
+                    setSaveError(err instanceof Error ? err.message : 'Unable to save changes. Please try again.');
+                  }
+                }}
                 className="text-[11px] font-bold text-light-secondary hover:text-light-primary cursor-pointer"
               >
                 Reset
@@ -585,7 +656,11 @@ export const VisualPageEditorPanel: React.FC = () => {
                     <button
                       type="button"
                       disabled={idx === 0}
-                      onClick={() => moveHomeSection(sec.id, 'up')}
+                      onClick={() => {
+                        void moveHomeSection(sec.id, 'up').catch((err) =>
+                          setSaveError(err instanceof Error ? err.message : 'Unable to save changes. Please try again.')
+                        );
+                      }}
                       aria-label={`Move ${sec.label} up`}
                       className="p-1 text-light-on-surface-variant hover:text-light-primary disabled:opacity-25 cursor-pointer"
                     >
@@ -594,7 +669,11 @@ export const VisualPageEditorPanel: React.FC = () => {
                     <button
                       type="button"
                       disabled={idx === homeSections.length - 1}
-                      onClick={() => moveHomeSection(sec.id, 'down')}
+                      onClick={() => {
+                        void moveHomeSection(sec.id, 'down').catch((err) =>
+                          setSaveError(err instanceof Error ? err.message : 'Unable to save changes. Please try again.')
+                        );
+                      }}
                       aria-label={`Move ${sec.label} down`}
                       className="p-1 text-light-on-surface-variant hover:text-light-primary disabled:opacity-25 cursor-pointer"
                     >
@@ -602,7 +681,11 @@ export const VisualPageEditorPanel: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => toggleHomeSection(sec.id)}
+                      onClick={() => {
+                        void toggleHomeSection(sec.id).catch((err) =>
+                          setSaveError(err instanceof Error ? err.message : 'Unable to save changes. Please try again.')
+                        );
+                      }}
                       aria-label={sec.visible ? `Hide ${sec.label}` : `Show ${sec.label}`}
                       className={`p-1 rounded-[4px] cursor-pointer ${
                         sec.visible
@@ -640,7 +723,7 @@ export const VisualPageEditorPanel: React.FC = () => {
             <MediaManagerPanel
               compact
               onSelect={(asset) => {
-                setForm((prev) => ({ ...prev, heroImage: asset.url }));
+                updateForm({ ...form, heroImage: asset.url });
                 setMediaOpen(false);
               }}
             />

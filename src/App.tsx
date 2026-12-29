@@ -37,7 +37,7 @@ import {
 } from './data/techSupportData';
 
 const AppRouter: React.FC = () => {
-  const { route } = useApp();
+  const { route, pages, isAdminAuthenticated, navigate } = useApp();
 
   if (route === 'admin') {
     return (
@@ -48,8 +48,42 @@ const AppRouter: React.FC = () => {
     );
   }
 
+  const pageMeta = pages.find((p) => p.id === route);
+  const isUnpublishedDraft = Boolean(!isAdminAuthenticated && pageMeta && pageMeta.published === false);
+
   let activePage: React.ReactNode;
-  if (route === 'tech-support' || route === 'support') {
+  if (isUnpublishedDraft) {
+    activePage = (
+      <section className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-24 text-center space-y-4">
+        <p className="text-xs font-bold uppercase tracking-wider text-light-secondary">
+          Page Unpublished
+        </p>
+        <h1 className="font-headline font-semibold text-3xl text-light-primary">
+          This Page Is Currently Unavailable
+        </h1>
+        <p className="text-sm text-light-on-surface-variant">
+          The page you requested is currently saved as a draft by our team. Please explore our live
+          services or return to the homepage.
+        </p>
+        <div className="pt-2 flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => navigate('home')}
+            className="px-5 py-2.5 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container cursor-pointer"
+          >
+            Back to Homepage
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('contact')}
+            className="px-5 py-2.5 border border-light-outline-variant bg-white text-light-primary text-xs font-semibold rounded-[4px] hover:bg-light-surface-container-low cursor-pointer"
+          >
+            Contact Us
+          </button>
+        </div>
+      </section>
+    );
+  } else if (route === 'tech-support' || route === 'support') {
     activePage = <TechSupportHubPage />;
   } else if (TECH_SUPPORT_REGION_ROUTES.includes(route as TechSupportRegionRoute)) {
     activePage = <TechSupportHubPage regionRoute={route as TechSupportRegionRoute} />;

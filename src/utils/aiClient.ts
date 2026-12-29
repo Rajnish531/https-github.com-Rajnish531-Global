@@ -1,3 +1,5 @@
+import { getAdminToken } from './adminApi';
+
 export interface AiWriteResult {
   title: string;
   excerpt: string;
@@ -25,9 +27,14 @@ export type RewriteMode =
   | 'to-english';
 
 async function postJson<T>(url: string, body: Record<string, unknown>): Promise<T> {
+  const token = getAdminToken();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };

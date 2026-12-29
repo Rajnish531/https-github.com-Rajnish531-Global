@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Briefcase,
   CheckCircle2,
@@ -20,6 +20,7 @@ import {
   Package,
   Pencil,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
   Settings,
@@ -35,6 +36,7 @@ import { BrandWatermark } from '../components/BrandWatermark';
 import { MediaManagerPanel } from '../components/MediaManagerPanel';
 import { RichTextEditor } from '../components/RichTextEditor';
 import { SafeImage } from '../components/SafeImage';
+import { AdminSecurityPanel } from '../components/admin/AdminSecurityPanel';
 import { AiStudioPanel } from '../components/admin/AiStudioPanel';
 import { CareersAdminPanel } from '../components/admin/CareersAdminPanel';
 import { PaymentGatewayPanel } from '../components/admin/PaymentGatewayPanel';
@@ -51,16 +53,15 @@ import type {
   SeoSettings,
   SiteSettings,
 } from '../types';
-import {
-  exportRowsToCsv,
-  saveAdminCredential,
-  verifyAdminCredential,
-} from '../utils/adminAuth';
+import type { AdminPermission } from '../utils/adminApi';
+import { exportRowsToCsv } from '../utils/adminAuth';
+import { SAVE_MESSAGES } from '../utils/cmsApi';
 import { aiGenerateSeo } from '../utils/aiClient';
 import { slugify, stripHtmlToText } from '../utils/sanitizeHtml';
 
 type AdminSection =
   | 'overview'
+  | 'security'
   | 'editor'
   | 'media'
   | 'ai'
@@ -79,21 +80,23 @@ const SIDEBAR_ITEMS: {
   id: AdminSection;
   label: string;
   icon: React.FC<{ className?: string }>;
+  requiredPermission?: AdminPermission;
 }[] = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'editor', label: 'Visual Page Editor', icon: SlidersHorizontal },
-  { id: 'media', label: 'Media & Images', icon: ImageIcon },
-  { id: 'ai', label: 'AI Content Studio', icon: Sparkles },
-  { id: 'pages', label: 'All Website Pages', icon: Layers },
-  { id: 'services', label: 'Services & Pricing', icon: Briefcase },
-  { id: 'products', label: 'Products & HRM Suite', icon: Package },
-  { id: 'enquiries', label: 'Enquiries & Leads', icon: Mail },
-  { id: 'tickets', label: 'Online Technical Support', icon: Headset },
-  { id: 'content', label: 'Portfolio & Blog', icon: FileText },
-  { id: 'careers', label: 'Careers & Hiring', icon: UserPlus },
-  { id: 'payments', label: 'Payments & Subscribers', icon: CreditCard },
-  { id: 'seo', label: 'SEO Manager', icon: Globe2 },
-  { id: 'settings', label: 'Contact & Settings', icon: Settings },
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard, requiredPermission: 'overview.view' },
+  { id: 'security', label: 'Security & Audit', icon: ShieldCheck },
+  { id: 'editor', label: 'Visual Page Editor', icon: SlidersHorizontal, requiredPermission: 'content.edit' },
+  { id: 'media', label: 'Media & Images', icon: ImageIcon, requiredPermission: 'content.media' },
+  { id: 'ai', label: 'AI Content Studio', icon: Sparkles, requiredPermission: 'content.ai' },
+  { id: 'pages', label: 'All Website Pages', icon: Layers, requiredPermission: 'pages.manage' },
+  { id: 'services', label: 'Services & Pricing', icon: Briefcase, requiredPermission: 'content.edit' },
+  { id: 'products', label: 'Products & HRM Suite', icon: Package, requiredPermission: 'content.edit' },
+  { id: 'enquiries', label: 'Enquiries & Leads', icon: Mail, requiredPermission: 'enquiries.view' },
+  { id: 'tickets', label: 'Online Technical Support', icon: Headset, requiredPermission: 'tickets.view' },
+  { id: 'content', label: 'Portfolio & Blog', icon: FileText, requiredPermission: 'content.edit' },
+  { id: 'careers', label: 'Careers & Hiring', icon: UserPlus, requiredPermission: 'careers.view' },
+  { id: 'payments', label: 'Payments & Subscribers', icon: CreditCard, requiredPermission: 'payments.view' },
+  { id: 'seo', label: 'SEO Manager', icon: Globe2, requiredPermission: 'seo.manage' },
+  { id: 'settings', label: 'Contact & Settings', icon: Settings, requiredPermission: 'settings.manage' },
 ];
 
 const ENQUIRY_STATUSES: EnquiryItem['status'][] = ['New', 'Scheduled', 'Call Booked', 'Replied'];
@@ -126,6 +129,8 @@ export const AdminPage: React.FC = () => {
     navigate,
     isAdminAuthenticated,
     adminEmail,
+    adminUser,
+    hasPermission,
     logoutAdmin,
     settings,
     updateSettings,
@@ -135,7 +140,7 @@ export const AdminPage: React.FC = () => {
     updateEnquiryStatus,
     deleteEnquiry,
     tickets,
-    addTicket,
+    createAdminTicket,
     resolveTicket,
     reopenTicket,
     deleteTicket,
@@ -150,14 +155,17 @@ export const AdminPage: React.FC = () => {
     pages,
     togglePagePublished,
     payments,
-    addPaymentRecord,
+    createAdminPayment,
     updatePaymentStatus,
     deletePaymentRecord,
     paymentGateway,
     subscribers,
-    addSubscriber,
+    addAdminSubscriber,
     removeSubscriber,
     resetDemoData,
+    cmsLoading,
+    cmsSyncError,
+    refreshCmsState,
   } = useApp();
 
   const [section, setSection] = useState<AdminSection>('overview');
@@ -177,27 +185,65 @@ export const AdminPage: React.FC = () => {
 
   // Settings form
   const [formSettings, setFormSettings] = useState<SiteSettings>(settings);
+  const [settingsDirty, setSettingsDirty] = useState(false);
+  const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsSaved, setSettingsSaved] = useState(false);
+  const [settingsError, setSettingsError] = useState('');
 
   // SEO form
   const [formSeo, setFormSeo] = useState<SeoSettings>(seo);
+  const [seoDirty, setSeoDirty] = useState(false);
+  const [seoSaving, setSeoSaving] = useState(false);
   const [newCountryInput, setNewCountryInput] = useState('');
   const [seoSaved, setSeoSaved] = useState(false);
+  const [seoError, setSeoError] = useState('');
+
+  // Global CMS feedback notice
+  const [cmsNotice, setCmsNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [busyActionId, setBusyActionId] = useState<string | null>(null);
+  const [savingModal, setSavingModal] = useState(false);
+  const [portfolioError, setPortfolioError] = useState('');
+  const [articleError, setArticleError] = useState('');
+
+  const flashNotice = (kind: 'success' | 'error', text: string) => {
+    setCmsNotice({ kind, text });
+    if (kind === 'success') {
+      window.setTimeout(() => {
+        setCmsNotice((cur) => (cur?.text === text ? null : cur));
+      }, 3500);
+    }
+  };
+
+  useEffect(() => {
+    if (!settingsDirty) {
+      setFormSettings(settings);
+    }
+  }, [settings, settingsDirty]);
+
+  useEffect(() => {
+    if (!seoDirty) {
+      setFormSeo(seo);
+    }
+  }, [seo, seoDirty]);
+
+  useEffect(() => {
+    if (!settingsDirty && !seoDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [settingsDirty, seoDirty]);
 
   // Subscriber input
   const [newSubscriberEmail, setNewSubscriberEmail] = useState('');
   const [subscriberFeedback, setSubscriberFeedback] = useState('');
-
-  // Password change form
-  const [currentPw, setCurrentPw] = useState('');
-  const [newPw, setNewPw] = useState('');
-  const [confirmNewPw, setConfirmNewPw] = useState('');
-  const [pwError, setPwError] = useState('');
-  const [pwSuccess, setPwSuccess] = useState('');
-  const [pwBusy, setPwBusy] = useState(false);
+  const [subscriberError, setSubscriberError] = useState(false);
 
   // Reset demo data confirm
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
   const [resetDone, setResetDone] = useState(false);
 
   // Quick Add modal
@@ -288,45 +334,83 @@ export const AdminPage: React.FC = () => {
     return <AdminLogin />;
   }
 
-  const activeTitle = SIDEBAR_ITEMS.find((i) => i.id === section)?.label || 'Overview';
+  const visibleSidebarItems = SIDEBAR_ITEMS.filter(
+    (item) => !item.requiredPermission || hasPermission(item.requiredPermission)
+  );
+  const activeItem = SIDEBAR_ITEMS.find((i) => i.id === section);
+  const activeTitle = activeItem?.label || 'Overview';
+  const hasActiveSectionAccess =
+    !activeItem?.requiredPermission || hasPermission(activeItem.requiredPermission);
 
   const selectSection = (id: AdminSection) => {
     setSection(id);
     setSidebarOpen(false);
     setConfirmDeleteId(null);
-    if (id === 'settings') {
+    if (id === 'settings' && !settingsDirty) {
       setFormSettings(settings);
-      setPwError('');
-      setPwSuccess('');
+      setSettingsError('');
       setResetConfirmOpen(false);
     }
-    if (id === 'seo') {
+    if (id === 'seo' && !seoDirty) {
       setFormSeo(seo);
+      setSeoError('');
       setSeoSaved(false);
     }
   };
 
-  const handleSaveSettings = (e: React.FormEvent) => {
+  const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateSettings(formSettings);
-    setSettingsSaved(true);
-    setTimeout(() => setSettingsSaved(false), 3000);
+    if (settingsSaving) return;
+    setSettingsSaving(true);
+    setSettingsError('');
+    setSettingsSaved(false);
+    try {
+      const saved = await updateSettings(formSettings);
+      setFormSettings(saved);
+      setSettingsDirty(false);
+      setSettingsSaved(true);
+      flashNotice('success', SAVE_MESSAGES.success);
+      setTimeout(() => setSettingsSaved(false), 3500);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : SAVE_MESSAGES.error;
+      setSettingsError(msg);
+      flashNotice('error', msg);
+    } finally {
+      setSettingsSaving(false);
+    }
   };
 
-  const handleSaveSeo = (e: React.FormEvent) => {
+  const handleSaveSeo = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateSeo({
-      ...formSeo,
-      siteTitle: formSeo.siteTitle.trim() || seo.siteTitle,
-      siteDescription: formSeo.siteDescription.trim() || seo.siteDescription,
-      keywords: formSeo.keywords.trim(),
-      twitterHandle: formSeo.twitterHandle.trim(),
-    });
-    setSeoSaved(true);
-    setTimeout(() => setSeoSaved(false), 3000);
+    if (seoSaving) return;
+    setSeoSaving(true);
+    setSeoError('');
+    setSeoSaved(false);
+    try {
+      const saved = await updateSeo({
+        ...formSeo,
+        siteTitle: formSeo.siteTitle.trim() || seo.siteTitle,
+        siteDescription: formSeo.siteDescription.trim() || seo.siteDescription,
+        keywords: formSeo.keywords.trim(),
+        twitterHandle: formSeo.twitterHandle.trim(),
+      });
+      setFormSeo(saved);
+      setSeoDirty(false);
+      setSeoSaved(true);
+      flashNotice('success', SAVE_MESSAGES.success);
+      setTimeout(() => setSeoSaved(false), 3500);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : SAVE_MESSAGES.error;
+      setSeoError(msg);
+      flashNotice('error', msg);
+    } finally {
+      setSeoSaving(false);
+    }
   };
 
   const toggleCountry = (country: string) => {
+    setSeoDirty(true);
+    setSeoSaved(false);
     setFormSeo((prev) => {
       const exists = prev.targetCountries.includes(country);
       return {
@@ -341,6 +425,8 @@ export const AdminPage: React.FC = () => {
   const handleAddCustomCountry = () => {
     const clean = newCountryInput.trim();
     if (!clean) return;
+    setSeoDirty(true);
+    setSeoSaved(false);
     setFormSeo((prev) =>
       prev.targetCountries.includes(clean)
         ? prev
@@ -349,69 +435,53 @@ export const AdminPage: React.FC = () => {
     setNewCountryInput('');
   };
 
-  const handleAddSubscriber = (e: React.FormEvent) => {
+  const handleAddSubscriber = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = newSubscriberEmail.trim().toLowerCase();
+    setSubscriberError(false);
     if (!clean || !clean.includes('@')) {
+      setSubscriberError(true);
       setSubscriberFeedback('Please enter a valid email address.');
       return;
     }
     if (subscribers.includes(clean)) {
+      setSubscriberError(true);
       setSubscriberFeedback('This email is already subscribed.');
       return;
     }
-    addSubscriber(clean);
-    setNewSubscriberEmail('');
-    setSubscriberFeedback('Subscriber added.');
-    setTimeout(() => setSubscriberFeedback(''), 2500);
-  };
-
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPwError('');
-    setPwSuccess('');
-    if (!adminEmail) return;
-    if (newPw.length < 8) {
-      setPwError('New password must be at least 8 characters long.');
-      return;
-    }
-    if (newPw !== confirmNewPw) {
-      setPwError('New passwords do not match.');
-      return;
-    }
-    setPwBusy(true);
     try {
-      const check = await verifyAdminCredential(adminEmail, currentPw);
-      if (!check.ok) {
-        setPwError('Current password is incorrect.');
-        return;
-      }
-      await saveAdminCredential(adminEmail, newPw);
-      setCurrentPw('');
-      setNewPw('');
-      setConfirmNewPw('');
-      setPwSuccess('Admin password updated successfully.');
-      setTimeout(() => setPwSuccess(''), 3500);
-    } catch {
-      setPwError('Could not update password. Please retry.');
-    } finally {
-      setPwBusy(false);
+      await addAdminSubscriber(clean);
+      setNewSubscriberEmail('');
+      setSubscriberFeedback('Subscriber saved.');
+      flashNotice('success', SAVE_MESSAGES.success);
+      setTimeout(() => setSubscriberFeedback(''), 2500);
+    } catch (err) {
+      setSubscriberError(true);
+      setSubscriberFeedback(err instanceof Error ? err.message : SAVE_MESSAGES.error);
     }
   };
 
-  const handleResetDemoData = () => {
-    resetDemoData();
-    setResetConfirmOpen(false);
-    setResetDone(true);
-    setTimeout(() => {
-      setResetDone(false);
-      setFormSettings(settings);
-      setFormSeo(seo);
-    }, 3000);
+  const handleResetDemoData = async () => {
+    if (resetBusy) return;
+    setResetBusy(true);
+    try {
+      await resetDemoData();
+      setResetConfirmOpen(false);
+      setSettingsDirty(false);
+      setSeoDirty(false);
+      setResetDone(true);
+      flashNotice('success', 'Sample content restored on server.');
+      setTimeout(() => setResetDone(false), 3000);
+    } catch (err) {
+      flashNotice('error', err instanceof Error ? err.message : SAVE_MESSAGES.error);
+    } finally {
+      setResetBusy(false);
+    }
   };
 
-  const handleQuickAdd = (e: React.FormEvent) => {
+  const handleQuickAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingModal) return;
     setAddError('');
 
     if (addKind === 'subscriber') {
@@ -424,9 +494,17 @@ export const AdminPage: React.FC = () => {
         setAddError('This email is already subscribed.');
         return;
       }
-      addSubscriber(cleanEmail);
-      setAddSubEmail('');
-      setAddModalOpen(false);
+      setSavingModal(true);
+      try {
+        await addAdminSubscriber(cleanEmail);
+        setAddSubEmail('');
+        setAddModalOpen(false);
+        flashNotice('success', SAVE_MESSAGES.success);
+      } catch (err) {
+        setAddError(err instanceof Error ? err.message : SAVE_MESSAGES.error);
+      } finally {
+        setSavingModal(false);
+      }
       return;
     }
 
@@ -450,104 +528,130 @@ export const AdminPage: React.FC = () => {
       const formattedAmount = /^[₹£$]|^AED\s/i.test(amountVal)
         ? amountVal
         : `${currencySymbol}${amountVal}`;
-      addPaymentRecord({
-        purpose: addPayPurpose,
-        item: itemLabel,
-        tier: addPayTier.trim() || 'Standard',
-        method: addPayMethod,
-        billingName,
-        billingEmail,
-        amount: formattedAmount,
-        status: addPayStatus,
-        reference: addPayRef.trim() || undefined,
-        currency: paymentGateway.currency,
-        gateway: paymentGateway.provider,
-      });
-      setAddTitle('');
-      setAddPayCustomer('');
-      setAddPayEmail('');
-      setAddPayAmount('');
-      setAddPayRef('');
-      setAddModalOpen(false);
+      setSavingModal(true);
+      try {
+        await createAdminPayment({
+          purpose: addPayPurpose,
+          item: itemLabel,
+          tier: addPayTier.trim() || 'Standard',
+          method: addPayMethod,
+          billingName,
+          billingEmail,
+          amount: formattedAmount,
+          status: addPayStatus,
+          reference: addPayRef.trim() || undefined,
+          currency: paymentGateway.currency,
+          gateway: paymentGateway.provider,
+        });
+        setAddTitle('');
+        setAddPayCustomer('');
+        setAddPayEmail('');
+        setAddPayAmount('');
+        setAddPayRef('');
+        setAddModalOpen(false);
+        flashNotice('success', SAVE_MESSAGES.success);
+      } catch (err) {
+        setAddError(err instanceof Error ? err.message : SAVE_MESSAGES.error);
+      } finally {
+        setSavingModal(false);
+      }
       return;
     }
 
     if (!addTitle.trim()) return;
 
-    if (addKind === 'portfolio') {
-      addPortfolioItem({
-        category: addCategory,
-        kicker:
-          addCategory === 'web'
-            ? 'Website Projects'
-            : addCategory === 'custom'
-              ? 'Custom Software'
-              : 'Business Software',
-        title: addTitle.trim(),
-        description:
-          addDesc.trim() || 'Added via Global Infosoft Admin Console for live showcase preview.',
-        tag: addTag.trim() || 'New Project',
-        image:
-          addCategory === 'web'
-            ? IMAGES.heroWorkplace
-            : addCategory === 'custom'
-              ? IMAGES.solutionCustomDev
-              : IMAGES.solutionAttendance,
-        imageAlt: addTitle.trim(),
-      });
-    } else if (addKind === 'article') {
-      const cleanTitle = addTitle.trim();
-      const excerpt =
-        addDesc.trim() || 'Published from the Global Infosoft Admin Console content panel.';
-      addBlogArticle({
-        topic: addTopic,
-        date: new Date().toLocaleDateString('en-GB', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-        }),
-        categoryLabel: addTag.trim() || addTopic.toUpperCase(),
-        title: cleanTitle,
-        excerpt,
-        contentHtml: `<p>${excerpt}</p>`,
-        status: 'Published',
-        slug: slugify(cleanTitle),
-        metaTitle: `${cleanTitle} | Global Infosoft`,
-        metaDescription: excerpt.slice(0, 155),
-        image: IMAGES.blogTechnology,
-        imageAlt: cleanTitle,
-        ctaLabel: 'Read More →',
-        targetRoute: 'blog',
-      });
-    } else {
-      addTicket({
-        system: addTitle.trim(),
-        channel: addChannel,
-        description: addDesc.trim() || undefined,
-      });
-    }
+    setSavingModal(true);
+    try {
+      if (addKind === 'portfolio') {
+        await addPortfolioItem({
+          category: addCategory,
+          kicker:
+            addCategory === 'web'
+              ? 'Website Projects'
+              : addCategory === 'custom'
+                ? 'Custom Software'
+                : 'Business Software',
+          title: addTitle.trim(),
+          description:
+            addDesc.trim() || 'Added via Global Infosoft Admin Console for live showcase preview.',
+          tag: addTag.trim() || 'New Project',
+          image:
+            addCategory === 'web'
+              ? IMAGES.heroWorkplace
+              : addCategory === 'custom'
+                ? IMAGES.solutionCustomDev
+                : IMAGES.solutionAttendance,
+          imageAlt: addTitle.trim(),
+        });
+      } else if (addKind === 'article') {
+        const cleanTitle = addTitle.trim();
+        const excerpt =
+          addDesc.trim() || 'Published from the Global Infosoft Admin Console content panel.';
+        await addBlogArticle({
+          topic: addTopic,
+          date: new Date().toLocaleDateString('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+          }),
+          categoryLabel: addTag.trim() || addTopic.toUpperCase(),
+          title: cleanTitle,
+          excerpt,
+          contentHtml: `<p>${excerpt}</p>`,
+          status: 'Published',
+          slug: slugify(cleanTitle),
+          metaTitle: `${cleanTitle} | Global Infosoft`,
+          metaDescription: excerpt.slice(0, 155),
+          image: IMAGES.blogTechnology,
+          imageAlt: cleanTitle,
+          ctaLabel: 'Read More →',
+          targetRoute: 'blog',
+        });
+      } else {
+        await createAdminTicket({
+          system: addTitle.trim(),
+          channel: addChannel,
+          description: addDesc.trim() || undefined,
+        });
+      }
 
-    setAddTitle('');
-    setAddDesc('');
-    setAddTag('');
-    setAddModalOpen(false);
+      setAddTitle('');
+      setAddDesc('');
+      setAddTag('');
+      setAddModalOpen(false);
+      flashNotice('success', SAVE_MESSAGES.success);
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : SAVE_MESSAGES.error);
+    } finally {
+      setSavingModal(false);
+    }
   };
 
-  const handleSavePortfolioEdit = (e: React.FormEvent) => {
+  const handleSavePortfolioEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingPortfolio || !editingPortfolio.title.trim()) return;
-    updatePortfolioItem(editingPortfolio.id, {
-      title: editingPortfolio.title.trim(),
-      description: editingPortfolio.description.trim(),
-      kicker: editingPortfolio.kicker.trim(),
-      tag: editingPortfolio.tag.trim(),
-      category: editingPortfolio.category,
-    });
-    setEditingPortfolio(null);
+    if (!editingPortfolio || !editingPortfolio.title.trim() || savingModal) return;
+    setPortfolioError('');
+    setSavingModal(true);
+    try {
+      await updatePortfolioItem(editingPortfolio.id, {
+        title: editingPortfolio.title.trim(),
+        description: editingPortfolio.description.trim(),
+        kicker: editingPortfolio.kicker.trim(),
+        tag: editingPortfolio.tag.trim(),
+        category: editingPortfolio.category,
+      });
+      setEditingPortfolio(null);
+      flashNotice('success', SAVE_MESSAGES.success);
+    } catch (err) {
+      setPortfolioError(err instanceof Error ? err.message : SAVE_MESSAGES.error);
+    } finally {
+      setSavingModal(false);
+    }
   };
 
   const openNewRichArticle = () => {
     setIsCreatingArticle(true);
+    setArticleError('');
     setArticleSeoMessage('');
     setEditingArticle({
       id: 'new',
@@ -573,9 +677,10 @@ export const AdminPage: React.FC = () => {
     });
   };
 
-  const commitArticleSave = (article: BlogArticle, forcedStatus?: 'Published' | 'Draft') => {
+  const commitArticleSave = async (article: BlogArticle, forcedStatus?: 'Published' | 'Draft') => {
     const cleanTitle = article.title.trim();
-    if (!cleanTitle) return;
+    if (!cleanTitle || savingModal) return;
+    setArticleError('');
     const status = forcedStatus ?? article.status ?? 'Published';
     const cleanExcerpt =
       article.excerpt.trim() || stripHtmlToText(article.contentHtml || '').slice(0, 160);
@@ -595,24 +700,32 @@ export const AdminPage: React.FC = () => {
       image: article.image || IMAGES.blogTechnology,
       imageAlt: (article.imageAlt || cleanTitle).trim(),
     };
-    if (isCreatingArticle || article.id === 'new') {
-      addBlogArticle({
-        ...payload,
-        ctaLabel: article.ctaLabel || 'Read More →',
-        targetRoute: 'blog',
-      });
-    } else {
-      updateBlogArticle(article.id, payload);
+    setSavingModal(true);
+    try {
+      if (isCreatingArticle || article.id === 'new') {
+        await addBlogArticle({
+          ...payload,
+          ctaLabel: article.ctaLabel || 'Read More →',
+          targetRoute: 'blog',
+        });
+      } else {
+        await updateBlogArticle(article.id, payload);
+      }
+      setEditingArticle(null);
+      setIsCreatingArticle(false);
+      setArticleSeoMessage('');
+      flashNotice('success', SAVE_MESSAGES.success);
+    } catch (err) {
+      setArticleError(err instanceof Error ? err.message : SAVE_MESSAGES.error);
+    } finally {
+      setSavingModal(false);
     }
-    setEditingArticle(null);
-    setIsCreatingArticle(false);
-    setArticleSeoMessage('');
   };
 
   const handleSaveArticleEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingArticle) return;
-    commitArticleSave(editingArticle);
+    void commitArticleSave(editingArticle);
   };
 
   const handleAutoGenerateArticleSeo = async () => {
@@ -771,7 +884,7 @@ export const AdminPage: React.FC = () => {
           </div>
 
           <nav className="p-4 space-y-1">
-            {SIDEBAR_ITEMS.map((item) => {
+            {visibleSidebarItems.map((item) => {
               const Icon = item.icon;
               const isActive = section === item.id;
               return (
@@ -802,11 +915,16 @@ export const AdminPage: React.FC = () => {
 
         <div className="p-4 border-t border-white/10 space-y-2.5">
           {adminEmail && (
-            <div className="px-2 py-1.5 rounded-[6px] bg-white/5 border border-white/10 text-[11px] text-white/80 flex items-center gap-2">
-              <ShieldCheck className="w-3.5 h-3.5 text-dark-secondary shrink-0" />
-              <span className="truncate" title={adminEmail}>
-                {adminEmail}
-              </span>
+            <div className="px-2.5 py-2 rounded-[6px] bg-white/5 border border-white/10 text-[11px] text-white/90 flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-dark-secondary shrink-0" />
+              <div className="min-w-0">
+                <div className="truncate font-semibold" title={adminEmail}>
+                  {adminEmail}
+                </div>
+                <div className="text-[10px] uppercase tracking-wider text-dark-secondary font-bold">
+                  {adminUser?.roleLabel || 'Administrator'}
+                </div>
+              </div>
             </div>
           )}
           <button
@@ -854,6 +972,23 @@ export const AdminPage: React.FC = () => {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              disabled={cmsLoading}
+              onClick={async () => {
+                try {
+                  await refreshCmsState();
+                  flashNotice('success', 'Latest data synced from server.');
+                } catch (err) {
+                  flashNotice('error', err instanceof Error ? err.message : SAVE_MESSAGES.network);
+                }
+              }}
+              title="Sync Latest Data"
+              aria-label="Refresh data"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-[4px] border border-light-outline-variant text-light-primary hover:bg-light-surface-container-low disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              <RefreshCw className={`w-4 h-4 ${cmsLoading ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              type="button"
               onClick={() =>
                 openQuickAdd(
                   section === 'tickets'
@@ -884,14 +1019,66 @@ export const AdminPage: React.FC = () => {
         <main className="relative overflow-hidden p-4 sm:p-8 flex-1">
           <BrandWatermark variant="light" position="bottom-right" />
           <div className="relative z-10 space-y-6">
+            {cmsSyncError && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-[6px] bg-light-error-container/60 border border-light-error/30 text-xs font-semibold text-light-error"
+              >
+                <span>{cmsSyncError}</span>
+                <button
+                  type="button"
+                  onClick={() => void refreshCmsState().catch(() => undefined)}
+                  className="px-3 py-1 rounded-[4px] bg-white border border-light-error/40 text-light-error font-bold cursor-pointer"
+                >
+                  Retry Sync
+                </button>
+              </div>
+            )}
+            {cmsNotice && (
+              <div
+                role={cmsNotice.kind === 'error' ? 'alert' : 'status'}
+                className={`flex items-center justify-between gap-3 px-4 py-2.5 rounded-[6px] border text-xs font-semibold ${
+                  cmsNotice.kind === 'error'
+                    ? 'bg-light-error-container/50 border-light-error/30 text-light-error'
+                    : 'bg-success/10 border-success/30 text-success'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  {cmsNotice.kind === 'success' && <CheckCircle2 className="w-4 h-4 shrink-0" />}
+                  {cmsNotice.text}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCmsNotice(null)}
+                  aria-label="Dismiss notification"
+                  className="opacity-70 hover:opacity-100 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+            {!hasActiveSectionAccess && (
+              <div className="bg-white border border-light-error/30 rounded-[8px] p-8 text-center space-y-2">
+                <ShieldCheck className="w-8 h-8 text-light-error mx-auto" />
+                <h2 className="text-lg font-bold text-light-primary">Access Restricted by RBAC Policy</h2>
+                <p className="text-xs text-light-on-surface-variant max-w-md mx-auto">
+                  Your assigned role (<strong>{adminUser?.roleLabel}</strong>) does not include the{' '}
+                  <code>{activeItem?.requiredPermission}</code> privilege required for this section.
+                </p>
+              </div>
+            )}
+
+            {/* ENTERPRISE SECURITY, USERS, LOGIN TRACKING & AUDIT LOGS */}
+            {hasActiveSectionAccess && section === 'security' && <AdminSecurityPanel />}
+
             {/* VISUAL PAGE EDITOR & HOME SECTION CONTROL */}
-            {section === 'editor' && <VisualPageEditorPanel />}
+            {hasActiveSectionAccess && section === 'editor' && <VisualPageEditorPanel />}
 
             {/* MEDIA & IMAGE MANAGER */}
-            {section === 'media' && <MediaManagerPanel />}
+            {hasActiveSectionAccess && section === 'media' && <MediaManagerPanel />}
 
             {/* AI CONTENT STUDIO */}
-            {section === 'ai' && (
+            {hasActiveSectionAccess && section === 'ai' && (
               <AiStudioPanel
                 onOpenMediaManager={() => selectSection('media')}
                 onOpenBlogSection={() => selectSection('content')}
@@ -899,7 +1086,7 @@ export const AdminPage: React.FC = () => {
             )}
 
             {/* OVERVIEW */}
-            {section === 'overview' && (
+            {hasActiveSectionAccess && section === 'overview' && (
               <div className="space-y-8">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
                   <div className="bg-white border border-light-outline-variant/70 rounded-[8px] p-4">
@@ -988,14 +1175,21 @@ export const AdminPage: React.FC = () => {
                             <td className="py-3.5 px-6">
                               <select
                                 aria-label={`Status for ${enq.contact}`}
+                                disabled={busyActionId === `enq:${enq.id}`}
                                 value={enq.status}
-                                onChange={(e) =>
-                                  updateEnquiryStatus(
-                                    enq.id,
-                                    e.target.value as EnquiryItem['status']
-                                  )
-                                }
-                                className={`text-[11px] font-semibold rounded-[4px] border px-2 py-1 ${enquiryStatusBadgeClass(enq.status)}`}
+                                onChange={async (e) => {
+                                  const nextStatus = e.target.value as EnquiryItem['status'];
+                                  setBusyActionId(`enq:${enq.id}`);
+                                  try {
+                                    await updateEnquiryStatus(enq.id, nextStatus);
+                                    flashNotice('success', SAVE_MESSAGES.success);
+                                  } catch (err) {
+                                    flashNotice('error', err instanceof Error ? err.message : SAVE_MESSAGES.error);
+                                  } finally {
+                                    setBusyActionId(null);
+                                  }
+                                }}
+                                className={`text-[11px] font-semibold rounded-[4px] border px-2 py-1 disabled:opacity-50 ${enquiryStatusBadgeClass(enq.status)}`}
                               >
                                 {ENQUIRY_STATUSES.map((st) => (
                                   <option key={st} value={st}>
@@ -1071,7 +1265,7 @@ export const AdminPage: React.FC = () => {
             )}
 
             {/* ALL WEBSITE PAGES */}
-            {section === 'pages' && (
+            {hasActiveSectionAccess && section === 'pages' && (
               <div className="bg-white border border-light-outline-variant/70 rounded-[8px] overflow-hidden">
                 <div className="px-6 py-4 border-b border-light-outline-variant/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <h2 className="text-sm font-bold text-light-primary">
@@ -1119,8 +1313,19 @@ export const AdminPage: React.FC = () => {
                           <td className="py-3.5 px-6 text-right space-x-3 whitespace-nowrap">
                             <button
                               type="button"
-                              onClick={() => togglePagePublished(p.id)}
-                              className="text-xs font-semibold text-light-on-surface-variant hover:text-light-primary"
+                              disabled={busyActionId === `pg:${p.id}`}
+                              onClick={async () => {
+                                setBusyActionId(`pg:${p.id}`);
+                                try {
+                                  await togglePagePublished(p.id);
+                                  flashNotice('success', SAVE_MESSAGES.success);
+                                } catch (err) {
+                                  flashNotice('error', err instanceof Error ? err.message : SAVE_MESSAGES.error);
+                                } finally {
+                                  setBusyActionId(null);
+                                }
+                              }}
+                              className="text-xs font-semibold text-light-on-surface-variant hover:text-light-primary disabled:opacity-50"
                             >
                               Set {p.published ? 'Draft' : 'Published'}
                             </button>
@@ -1141,7 +1346,7 @@ export const AdminPage: React.FC = () => {
             )}
 
             {/* SERVICES */}
-            {section === 'services' && (
+            {hasActiveSectionAccess && section === 'services' && (
               <div className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                   {[
@@ -1210,7 +1415,7 @@ export const AdminPage: React.FC = () => {
             )}
 
             {/* PRODUCTS */}
-            {section === 'products' && (
+            {hasActiveSectionAccess && section === 'products' && (
               <div className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-sm text-light-on-surface-variant">
@@ -1274,7 +1479,7 @@ export const AdminPage: React.FC = () => {
             )}
 
             {/* ENQUIRIES */}
-            {section === 'enquiries' && (
+            {hasActiveSectionAccess && section === 'enquiries' && (
               <div className="space-y-4">
                 <div className="bg-white border border-light-outline-variant/70 rounded-[8px] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1360,14 +1565,21 @@ export const AdminPage: React.FC = () => {
                             <td className="py-3.5 px-6">
                               <select
                                 aria-label={`Update status for ${enq.contact}`}
+                                disabled={busyActionId === `enq:${enq.id}`}
                                 value={enq.status}
-                                onChange={(e) =>
-                                  updateEnquiryStatus(
-                                    enq.id,
-                                    e.target.value as EnquiryItem['status']
-                                  )
-                                }
-                                className={`text-[11px] font-semibold rounded-[4px] border px-2 py-1 ${enquiryStatusBadgeClass(enq.status)}`}
+                                onChange={async (e) => {
+                                  const nextStatus = e.target.value as EnquiryItem['status'];
+                                  setBusyActionId(`enq:${enq.id}`);
+                                  try {
+                                    await updateEnquiryStatus(enq.id, nextStatus);
+                                    flashNotice('success', SAVE_MESSAGES.success);
+                                  } catch (err) {
+                                    flashNotice('error', err instanceof Error ? err.message : SAVE_MESSAGES.error);
+                                  } finally {
+                                    setBusyActionId(null);
+                                  }
+                                }}
+                                className={`text-[11px] font-semibold rounded-[4px] border px-2 py-1 disabled:opacity-50 ${enquiryStatusBadgeClass(enq.status)}`}
                               >
                                 {ENQUIRY_STATUSES.map((st) => (
                                   <option key={st} value={st}>
@@ -1384,11 +1596,20 @@ export const AdminPage: React.FC = () => {
                                 <span className="inline-flex items-center gap-2">
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      deleteEnquiry(enq.id);
-                                      setConfirmDeleteId(null);
+                                    disabled={busyActionId === `enq:${enq.id}`}
+                                    onClick={async () => {
+                                      setBusyActionId(`enq:${enq.id}`);
+                                      try {
+                                        await deleteEnquiry(enq.id);
+                                        setConfirmDeleteId(null);
+                                        flashNotice('success', SAVE_MESSAGES.success);
+                                      } catch (err) {
+                                        flashNotice('error', err instanceof Error ? err.message : SAVE_MESSAGES.error);
+                                      } finally {
+                                        setBusyActionId(null);
+                                      }
                                     }}
-                                    className="px-2 py-1 bg-light-error text-white text-[11px] font-bold rounded-[4px]"
+                                    className="px-2 py-1 bg-light-error text-white text-[11px] font-bold rounded-[4px] disabled:opacity-50"
                                   >
                                     Confirm
                                   </button>
@@ -1431,7 +1652,7 @@ export const AdminPage: React.FC = () => {
             )}
 
             {/* TICKETS */}
-            {section === 'tickets' && (
+            {hasActiveSectionAccess && section === 'tickets' && (
               <div className="space-y-4">
                 <div className="bg-white border border-light-outline-variant/70 rounded-[8px] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1524,16 +1745,38 @@ export const AdminPage: React.FC = () => {
                                 {t.status === 'Open' ? (
                                   <button
                                     type="button"
-                                    onClick={() => resolveTicket(t.id)}
-                                    className="px-3 py-1.5 bg-light-primary text-white text-[11px] font-bold rounded-[4px] hover:bg-light-primary-container transition-colors"
+                                    disabled={busyActionId === `tkt:${t.id}`}
+                                    onClick={async () => {
+                                      setBusyActionId(`tkt:${t.id}`);
+                                      try {
+                                        await resolveTicket(t.id);
+                                        flashNotice('success', SAVE_MESSAGES.success);
+                                      } catch (err) {
+                                        flashNotice('error', err instanceof Error ? err.message : SAVE_MESSAGES.error);
+                                      } finally {
+                                        setBusyActionId(null);
+                                      }
+                                    }}
+                                    className="px-3 py-1.5 bg-light-primary text-white text-[11px] font-bold rounded-[4px] hover:bg-light-primary-container disabled:opacity-50 transition-colors"
                                   >
                                     Mark Resolved
                                   </button>
                                 ) : (
                                   <button
                                     type="button"
-                                    onClick={() => reopenTicket(t.id)}
-                                    className="px-3 py-1.5 border border-light-outline-variant text-light-primary text-[11px] font-bold rounded-[4px] hover:bg-light-surface-container-low"
+                                    disabled={busyActionId === `tkt:${t.id}`}
+                                    onClick={async () => {
+                                      setBusyActionId(`tkt:${t.id}`);
+                                      try {
+                                        await reopenTicket(t.id);
+                                        flashNotice('success', SAVE_MESSAGES.success);
+                                      } catch (err) {
+                                        flashNotice('error', err instanceof Error ? err.message : SAVE_MESSAGES.error);
+                                      } finally {
+                                        setBusyActionId(null);
+                                      }
+                                    }}
+                                    className="px-3 py-1.5 border border-light-outline-variant text-light-primary text-[11px] font-bold rounded-[4px] hover:bg-light-surface-container-low disabled:opacity-50"
                                   >
                                     Reopen
                                   </button>
@@ -1542,11 +1785,20 @@ export const AdminPage: React.FC = () => {
                                   <span className="inline-flex items-center gap-1.5">
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        deleteTicket(t.id);
-                                        setConfirmDeleteId(null);
+                                      disabled={busyActionId === `tkt:${t.id}`}
+                                      onClick={async () => {
+                                        setBusyActionId(`tkt:${t.id}`);
+                                        try {
+                                          await deleteTicket(t.id);
+                                          setConfirmDeleteId(null);
+                                          flashNotice('success', SAVE_MESSAGES.success);
+                                        } catch (err) {
+                                          flashNotice('error', err instanceof Error ? err.message : SAVE_MESSAGES.error);
+                                        } finally {
+                                          setBusyActionId(null);
+                                        }
                                       }}
-                                      className="px-2 py-1 bg-light-error text-white text-[11px] font-bold rounded-[4px]"
+                                      className="px-2 py-1 bg-light-error text-white text-[11px] font-bold rounded-[4px] disabled:opacity-50"
                                     >
                                       Confirm
                                     </button>
@@ -1590,7 +1842,7 @@ export const AdminPage: React.FC = () => {
             )}
 
             {/* PORTFOLIO & BLOG CRUD */}
-            {section === 'content' && (
+            {hasActiveSectionAccess && section === 'content' && (
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                 <div className="bg-white border border-light-outline-variant/70 rounded-[8px] overflow-hidden">
                   <div className="px-6 py-4 border-b border-light-outline-variant/50 flex items-center justify-between gap-2">
@@ -1639,11 +1891,20 @@ export const AdminPage: React.FC = () => {
                             <span className="inline-flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => {
-                                  deletePortfolioItem(item.id);
-                                  setConfirmDeleteId(null);
+                                disabled={busyActionId === `pf:${item.id}`}
+                                onClick={async () => {
+                                  setBusyActionId(`pf:${item.id}`);
+                                  try {
+                                    await deletePortfolioItem(item.id);
+                                    setConfirmDeleteId(null);
+                                    flashNotice('success', SAVE_MESSAGES.success);
+                                  } catch (err) {
+                                    flashNotice('error', err instanceof Error ? err.message : SAVE_MESSAGES.error);
+                                  } finally {
+                                    setBusyActionId(null);
+                                  }
                                 }}
-                                className="px-2 py-1 bg-light-error text-white text-[10px] font-bold rounded-[4px]"
+                                className="px-2 py-1 bg-light-error text-white text-[10px] font-bold rounded-[4px] disabled:opacity-50"
                               >
                                 Delete
                               </button>
@@ -1736,11 +1997,20 @@ export const AdminPage: React.FC = () => {
                           <div className="flex items-center gap-1 shrink-0">
                             <button
                               type="button"
-                              onClick={() =>
-                                updateBlogArticle(art.id, {
-                                  status: isDraft ? 'Published' : 'Draft',
-                                })
-                              }
+                              disabled={busyActionId === `art:${art.id}`}
+                              onClick={async () => {
+                                setBusyActionId(`art:${art.id}`);
+                                try {
+                                  await updateBlogArticle(art.id, {
+                                    status: isDraft ? 'Published' : 'Draft',
+                                  });
+                                  flashNotice('success', SAVE_MESSAGES.success);
+                                } catch (err) {
+                                  flashNotice('error', err instanceof Error ? err.message : SAVE_MESSAGES.error);
+                                } finally {
+                                  setBusyActionId(null);
+                                }
+                              }}
                               title={isDraft ? 'Publish article' : 'Move to draft'}
                               aria-label={
                                 isDraft
@@ -1787,11 +2057,20 @@ export const AdminPage: React.FC = () => {
                               <span className="inline-flex items-center gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    deleteBlogArticle(art.id);
-                                    setConfirmDeleteId(null);
+                                  disabled={busyActionId === `art:${art.id}`}
+                                  onClick={async () => {
+                                    setBusyActionId(`art:${art.id}`);
+                                    try {
+                                      await deleteBlogArticle(art.id);
+                                      setConfirmDeleteId(null);
+                                      flashNotice('success', SAVE_MESSAGES.success);
+                                    } catch (err) {
+                                      flashNotice('error', err instanceof Error ? err.message : SAVE_MESSAGES.error);
+                                    } finally {
+                                      setBusyActionId(null);
+                                    }
                                   }}
-                                  className="px-2 py-1 bg-light-error text-white text-[10px] font-bold rounded-[4px]"
+                                  className="px-2 py-1 bg-light-error text-white text-[10px] font-bold rounded-[4px] disabled:opacity-50"
                                 >
                                   Delete
                                 </button>
@@ -1823,7 +2102,7 @@ export const AdminPage: React.FC = () => {
             )}
 
             {/* PAYMENTS & SUBSCRIBERS */}
-            {section === 'payments' && (
+            {hasActiveSectionAccess && section === 'payments' && (
               <div className="space-y-6">
                 <PaymentGatewayPanel />
 
@@ -1906,11 +2185,21 @@ export const AdminPage: React.FC = () => {
                             <td className="py-3.5 px-6">
                               <select
                                 aria-label={`Status for ${p.id}`}
+                                disabled={busyActionId === `pay:${p.id}`}
                                 value={p.status || 'Paid'}
-                                onChange={(e) =>
-                                  updatePaymentStatus(p.id, e.target.value as PaymentStatus)
-                                }
-                                className="rounded-[4px] text-[11px] font-semibold bg-white py-1 px-2 border border-light-outline-variant"
+                                onChange={async (e) => {
+                                  const nextStatus = e.target.value as PaymentStatus;
+                                  setBusyActionId(`pay:${p.id}`);
+                                  try {
+                                    await updatePaymentStatus(p.id, nextStatus);
+                                    flashNotice('success', SAVE_MESSAGES.success);
+                                  } catch (err) {
+                                    flashNotice('error', err instanceof Error ? err.message : SAVE_MESSAGES.error);
+                                  } finally {
+                                    setBusyActionId(null);
+                                  }
+                                }}
+                                className="rounded-[4px] text-[11px] font-semibold bg-white py-1 px-2 border border-light-outline-variant disabled:opacity-50"
                               >
                                 <option value="Paid">Paid</option>
                                 <option value="Pending">Pending</option>
@@ -1926,11 +2215,20 @@ export const AdminPage: React.FC = () => {
                                 <span className="inline-flex items-center gap-1.5">
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      deletePaymentRecord(p.id);
-                                      setConfirmDeleteId(null);
+                                    disabled={busyActionId === `pay:${p.id}`}
+                                    onClick={async () => {
+                                      setBusyActionId(`pay:${p.id}`);
+                                      try {
+                                        await deletePaymentRecord(p.id);
+                                        setConfirmDeleteId(null);
+                                        flashNotice('success', SAVE_MESSAGES.success);
+                                      } catch (err) {
+                                        flashNotice('error', err instanceof Error ? err.message : SAVE_MESSAGES.error);
+                                      } finally {
+                                        setBusyActionId(null);
+                                      }
                                     }}
-                                    className="px-2 py-1 bg-light-error text-white text-[10px] font-bold rounded-[4px]"
+                                    className="px-2 py-1 bg-light-error text-white text-[10px] font-bold rounded-[4px] disabled:opacity-50"
                                   >
                                     Delete
                                   </button>
@@ -2011,7 +2309,10 @@ export const AdminPage: React.FC = () => {
                       </button>
                     </form>
                     {subscriberFeedback && (
-                      <div className="text-xs font-semibold text-light-secondary">
+                      <div
+                        role={subscriberError ? 'alert' : 'status'}
+                        className={`text-xs font-semibold ${subscriberError ? 'text-light-error' : 'text-light-secondary'}`}
+                      >
                         {subscriberFeedback}
                       </div>
                     )}
@@ -2025,7 +2326,14 @@ export const AdminPage: React.FC = () => {
                             {email}
                             <button
                               type="button"
-                              onClick={() => removeSubscriber(email)}
+                              onClick={async () => {
+                                try {
+                                  await removeSubscriber(email);
+                                  flashNotice('success', SAVE_MESSAGES.success);
+                                } catch (err) {
+                                  flashNotice('error', err instanceof Error ? err.message : SAVE_MESSAGES.error);
+                                }
+                              }}
                               aria-label={`Remove ${email}`}
                               className="text-light-on-surface-variant hover:text-light-error"
                             >
@@ -2045,10 +2353,10 @@ export const AdminPage: React.FC = () => {
             )}
 
             {/* CAREERS & HIRING */}
-            {section === 'careers' && <CareersAdminPanel />}
+            {hasActiveSectionAccess && section === 'careers' && <CareersAdminPanel />}
 
             {/* SEO MANAGER */}
-            {section === 'seo' && (
+            {hasActiveSectionAccess && section === 'seo' && (
               <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
                 <form
                   onSubmit={handleSaveSeo}
@@ -2084,7 +2392,11 @@ export const AdminPage: React.FC = () => {
                       id="seo-title"
                       type="text"
                       value={formSeo.siteTitle}
-                      onChange={(e) => setFormSeo({ ...formSeo, siteTitle: e.target.value })}
+                      onChange={(e) => {
+                        setSeoDirty(true);
+                        setSeoSaved(false);
+                        setFormSeo({ ...formSeo, siteTitle: e.target.value });
+                      }}
                       className="w-full rounded-[4px] text-sm bg-white"
                     />
                   </div>
@@ -2111,9 +2423,11 @@ export const AdminPage: React.FC = () => {
                       id="seo-desc"
                       rows={3}
                       value={formSeo.siteDescription}
-                      onChange={(e) =>
-                        setFormSeo({ ...formSeo, siteDescription: e.target.value })
-                      }
+                      onChange={(e) => {
+                        setSeoDirty(true);
+                        setSeoSaved(false);
+                        setFormSeo({ ...formSeo, siteDescription: e.target.value });
+                      }}
                       className="w-full rounded-[4px] text-sm bg-white resize-none"
                     />
                   </div>
@@ -2129,7 +2443,11 @@ export const AdminPage: React.FC = () => {
                       id="seo-keywords"
                       rows={3}
                       value={formSeo.keywords}
-                      onChange={(e) => setFormSeo({ ...formSeo, keywords: e.target.value })}
+                      onChange={(e) => {
+                        setSeoDirty(true);
+                        setSeoSaved(false);
+                        setFormSeo({ ...formSeo, keywords: e.target.value });
+                      }}
                       className="w-full rounded-[4px] text-xs bg-white resize-none"
                     />
                   </div>
@@ -2145,7 +2463,11 @@ export const AdminPage: React.FC = () => {
                       id="seo-twitter"
                       type="text"
                       value={formSeo.twitterHandle}
-                      onChange={(e) => setFormSeo({ ...formSeo, twitterHandle: e.target.value })}
+                      onChange={(e) => {
+                        setSeoDirty(true);
+                        setSeoSaved(false);
+                        setFormSeo({ ...formSeo, twitterHandle: e.target.value });
+                      }}
                       placeholder="@globalinfosoft"
                       className="w-full rounded-[4px] text-sm bg-white max-w-xs"
                     />
@@ -2196,18 +2518,31 @@ export const AdminPage: React.FC = () => {
                     </div>
                   </div>
 
+                  {seoError && (
+                    <div
+                      role="alert"
+                      className="rounded-[6px] bg-light-error-container/50 border border-light-error/30 px-3.5 py-2 text-xs font-semibold text-light-error"
+                    >
+                      {seoError}
+                    </div>
+                  )}
+
                   <div className="pt-2 flex flex-wrap items-center gap-4">
                     <button
                       type="submit"
-                      className="px-6 py-2.5 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container transition-colors"
+                      disabled={seoSaving}
+                      className="px-6 py-2.5 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container disabled:opacity-60 transition-colors"
                     >
-                      Save SEO Settings
+                      {seoSaving ? 'Saving...' : 'Save SEO Settings'}
                     </button>
                     {seoSaved && (
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-success">
                         <CheckCircle2 className="w-4 h-4" />
-                        SEO metadata updated live
+                        Changes saved successfully.
                       </span>
+                    )}
+                    {seoDirty && !seoSaved && !seoSaving && (
+                      <span className="text-[11px] font-semibold text-warning">Unsaved changes</span>
                     )}
                   </div>
                 </form>
@@ -2263,7 +2598,7 @@ export const AdminPage: React.FC = () => {
             )}
 
             {/* SETTINGS, SECURITY & RESET */}
-            {section === 'settings' && (
+            {hasActiveSectionAccess && section === 'settings' && (
               <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
                 <form
                   onSubmit={handleSaveSettings}
@@ -2286,9 +2621,11 @@ export const AdminPage: React.FC = () => {
                       <input
                         type="text"
                         value={formSettings.email}
-                        onChange={(e) =>
-                          setFormSettings({ ...formSettings, email: e.target.value })
-                        }
+                        onChange={(e) => {
+                          setSettingsDirty(true);
+                          setSettingsSaved(false);
+                          setFormSettings({ ...formSettings, email: e.target.value });
+                        }}
                         className="w-full rounded-[4px] text-sm bg-white"
                       />
                     </div>
@@ -2299,9 +2636,11 @@ export const AdminPage: React.FC = () => {
                       <input
                         type="text"
                         value={formSettings.supportEmail}
-                        onChange={(e) =>
-                          setFormSettings({ ...formSettings, supportEmail: e.target.value })
-                        }
+                        onChange={(e) => {
+                          setSettingsDirty(true);
+                          setSettingsSaved(false);
+                          setFormSettings({ ...formSettings, supportEmail: e.target.value });
+                        }}
                         className="w-full rounded-[4px] text-sm bg-white"
                       />
                     </div>
@@ -2315,9 +2654,11 @@ export const AdminPage: React.FC = () => {
                       <input
                         type="text"
                         value={formSettings.phone}
-                        onChange={(e) =>
-                          setFormSettings({ ...formSettings, phone: e.target.value })
-                        }
+                        onChange={(e) => {
+                          setSettingsDirty(true);
+                          setSettingsSaved(false);
+                          setFormSettings({ ...formSettings, phone: e.target.value });
+                        }}
                         className="w-full rounded-[4px] text-sm bg-white"
                       />
                     </div>
@@ -2328,9 +2669,11 @@ export const AdminPage: React.FC = () => {
                       <input
                         type="text"
                         value={formSettings.supportPhone}
-                        onChange={(e) =>
-                          setFormSettings({ ...formSettings, supportPhone: e.target.value })
-                        }
+                        onChange={(e) => {
+                          setSettingsDirty(true);
+                          setSettingsSaved(false);
+                          setFormSettings({ ...formSettings, supportPhone: e.target.value });
+                        }}
                         className="w-full rounded-[4px] text-sm bg-white"
                       />
                     </div>
@@ -2344,9 +2687,11 @@ export const AdminPage: React.FC = () => {
                       <input
                         type="text"
                         value={formSettings.whatsapp}
-                        onChange={(e) =>
-                          setFormSettings({ ...formSettings, whatsapp: e.target.value })
-                        }
+                        onChange={(e) => {
+                          setSettingsDirty(true);
+                          setSettingsSaved(false);
+                          setFormSettings({ ...formSettings, whatsapp: e.target.value });
+                        }}
                         className="w-full rounded-[4px] text-sm bg-white"
                       />
                     </div>
@@ -2357,9 +2702,11 @@ export const AdminPage: React.FC = () => {
                       <input
                         type="text"
                         value={formSettings.supportHours}
-                        onChange={(e) =>
-                          setFormSettings({ ...formSettings, supportHours: e.target.value })
-                        }
+                        onChange={(e) => {
+                          setSettingsDirty(true);
+                          setSettingsSaved(false);
+                          setFormSettings({ ...formSettings, supportHours: e.target.value });
+                        }}
                         className="w-full rounded-[4px] text-sm bg-white"
                       />
                     </div>
@@ -2372,9 +2719,11 @@ export const AdminPage: React.FC = () => {
                     <input
                       type="text"
                       value={formSettings.videoCallLink}
-                      onChange={(e) =>
-                        setFormSettings({ ...formSettings, videoCallLink: e.target.value })
-                      }
+                      onChange={(e) => {
+                        setSettingsDirty(true);
+                        setSettingsSaved(false);
+                        setFormSettings({ ...formSettings, videoCallLink: e.target.value });
+                      }}
                       className="w-full rounded-[4px] text-sm bg-white"
                     />
                   </div>
@@ -2387,9 +2736,11 @@ export const AdminPage: React.FC = () => {
                       <input
                         type="text"
                         value={formSettings.founded}
-                        onChange={(e) =>
-                          setFormSettings({ ...formSettings, founded: e.target.value })
-                        }
+                        onChange={(e) => {
+                          setSettingsDirty(true);
+                          setSettingsSaved(false);
+                          setFormSettings({ ...formSettings, founded: e.target.value });
+                        }}
                         className="w-full rounded-[4px] text-sm bg-white"
                       />
                     </div>
@@ -2400,9 +2751,11 @@ export const AdminPage: React.FC = () => {
                       <input
                         type="text"
                         value={formSettings.leadership}
-                        onChange={(e) =>
-                          setFormSettings({ ...formSettings, leadership: e.target.value })
-                        }
+                        onChange={(e) => {
+                          setSettingsDirty(true);
+                          setSettingsSaved(false);
+                          setFormSettings({ ...formSettings, leadership: e.target.value });
+                        }}
                         className="w-full rounded-[4px] text-sm bg-white"
                       />
                     </div>
@@ -2415,81 +2768,65 @@ export const AdminPage: React.FC = () => {
                     <textarea
                       rows={2}
                       value={formSettings.address}
-                      onChange={(e) =>
-                        setFormSettings({ ...formSettings, address: e.target.value })
-                      }
+                      onChange={(e) => {
+                        setSettingsDirty(true);
+                        setSettingsSaved(false);
+                        setFormSettings({ ...formSettings, address: e.target.value });
+                      }}
                       className="w-full rounded-[4px] text-sm bg-white resize-none"
                     />
                   </div>
 
+                  {settingsError && (
+                    <div
+                      role="alert"
+                      className="rounded-[6px] bg-light-error-container/50 border border-light-error/30 px-3.5 py-2 text-xs font-semibold text-light-error"
+                    >
+                      {settingsError}
+                    </div>
+                  )}
+
                   <div className="pt-2 flex flex-wrap items-center gap-4">
                     <button
                       type="submit"
-                      className="px-6 py-2.5 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container transition-colors"
+                      disabled={settingsSaving}
+                      className="px-6 py-2.5 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container disabled:opacity-60 transition-colors"
                     >
-                      Save Settings
+                      {settingsSaving ? 'Saving...' : 'Save Settings'}
                     </button>
                     {settingsSaved && (
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-success">
                         <CheckCircle2 className="w-4 h-4" />
-                        Settings updated live
+                        Changes saved successfully.
                       </span>
+                    )}
+                    {settingsDirty && !settingsSaved && !settingsSaving && (
+                      <span className="text-[11px] font-semibold text-warning">Unsaved changes</span>
                     )}
                   </div>
                 </form>
 
                 <div className="space-y-6">
-                  {/* Admin Security Card */}
+                  {/* Admin Security Card (Redirects to Server-Backed Security Console) */}
                   <div className="bg-white border border-light-outline-variant/70 rounded-[8px] p-6 space-y-4">
                     <div className="flex items-center gap-2">
                       <KeyRound className="w-4 h-4 text-light-secondary" />
-                      <h3 className="text-sm font-bold text-light-primary">Admin Security</h3>
+                      <h3 className="text-sm font-bold text-light-primary">Admin Security &amp; MFA</h3>
                     </div>
-                    <p className="text-xs text-light-on-surface-variant">
-                      Signed in as <strong className="text-light-primary">{adminEmail}</strong>.
+                    <p className="text-xs text-light-on-surface-variant leading-relaxed">
+                      Signed in as <strong className="text-light-primary">{adminEmail}</strong> (
+                      {adminUser?.roleLabel || 'Administrator'}). Password changes, MFA recovery
+                      codes, active sessions, user permissions, and audit trails are managed in the
+                      centralized Security &amp; Audit console.
                     </p>
-                    <form onSubmit={handleChangePassword} className="space-y-3">
-                      <input
-                        type="password"
-                        autoComplete="current-password"
-                        required
-                        value={currentPw}
-                        onChange={(e) => setCurrentPw(e.target.value)}
-                        placeholder="Current password"
-                        className="w-full rounded-[4px] text-xs bg-white"
-                      />
-                      <input
-                        type="password"
-                        autoComplete="new-password"
-                        required
-                        value={newPw}
-                        onChange={(e) => setNewPw(e.target.value)}
-                        placeholder="New password (min 8 chars)"
-                        className="w-full rounded-[4px] text-xs bg-white"
-                      />
-                      <input
-                        type="password"
-                        autoComplete="new-password"
-                        required
-                        value={confirmNewPw}
-                        onChange={(e) => setConfirmNewPw(e.target.value)}
-                        placeholder="Confirm new password"
-                        className="w-full rounded-[4px] text-xs bg-white"
-                      />
-                      {pwError && (
-                        <div className="text-[11px] font-semibold text-light-error">{pwError}</div>
-                      )}
-                      {pwSuccess && (
-                        <div className="text-[11px] font-semibold text-success">{pwSuccess}</div>
-                      )}
-                      <button
-                        type="submit"
-                        disabled={pwBusy}
-                        className="w-full py-2 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container disabled:opacity-60"
-                      >
-                        {pwBusy ? 'Updating...' : 'Update Password'}
-                      </button>
-                    </form>
+                    <button
+                      type="button"
+                      onClick={() => selectSection('security')}
+                      className="w-full py-2.5 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container inline-flex items-center justify-center gap-1.5"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      Open Security &amp; Audit Console
+                    </button>
                     <button
                       type="button"
                       onClick={logoutAdmin}
@@ -2519,10 +2856,11 @@ export const AdminPage: React.FC = () => {
                       <div className="flex items-center gap-2 pt-1">
                         <button
                           type="button"
+                          disabled={resetBusy}
                           onClick={handleResetDemoData}
-                          className="px-3 py-1.5 bg-light-error text-white text-xs font-bold rounded-[4px]"
+                          className="px-3 py-1.5 bg-light-error text-white text-xs font-bold rounded-[4px] disabled:opacity-50"
                         >
-                          Confirm Reset
+                          {resetBusy ? 'Resetting...' : 'Confirm Reset'}
                         </button>
                         <button
                           type="button"
@@ -2878,13 +3216,16 @@ export const AdminPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container transition-colors"
+                  disabled={savingModal}
+                  className="px-5 py-2 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container disabled:opacity-60 transition-colors"
                 >
-                  {addKind === 'payment'
-                    ? 'Save Payment Entry'
-                    : addKind === 'subscriber'
-                      ? 'Add Subscriber'
-                      : 'Save Entry'}
+                  {savingModal
+                    ? 'Saving...'
+                    : addKind === 'payment'
+                      ? 'Save Payment Entry'
+                      : addKind === 'subscriber'
+                        ? 'Add Subscriber'
+                        : 'Save Entry'}
                 </button>
               </div>
             </form>
@@ -2912,6 +3253,11 @@ export const AdminPage: React.FC = () => {
               </button>
             </div>
             <form onSubmit={handleSavePortfolioEdit} className="p-6 space-y-4">
+              {portfolioError && (
+                <div role="alert" className="rounded-[4px] bg-light-error-container/50 border border-light-error/30 px-3 py-2 text-xs font-semibold text-light-error">
+                  {portfolioError}
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-semibold text-light-primary mb-1.5">
                   Title
@@ -2996,9 +3342,10 @@ export const AdminPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-light-primary text-white text-xs font-bold rounded-[4px]"
+                  disabled={savingModal}
+                  className="px-5 py-2 bg-light-primary text-white text-xs font-bold rounded-[4px] disabled:opacity-60"
                 >
-                  Save Changes
+                  {savingModal ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </form>
@@ -3040,6 +3387,11 @@ export const AdminPage: React.FC = () => {
               </button>
             </div>
             <form onSubmit={handleSaveArticleEdit} className="overflow-y-auto flex-1 p-6 space-y-5">
+              {articleError && (
+                <div role="alert" className="rounded-[4px] bg-light-error-container/50 border border-light-error/30 px-3 py-2 text-xs font-semibold text-light-error">
+                  {articleError}
+                </div>
+              )}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="md:col-span-2">
                   <label className="block text-xs font-semibold text-light-primary mb-1.5">
@@ -3281,16 +3633,22 @@ export const AdminPage: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => commitArticleSave(editingArticle, 'Draft')}
-                  className="px-4 py-2 border border-light-outline-variant bg-white text-light-primary text-xs font-bold rounded-[4px] hover:bg-light-surface-container-low"
+                  disabled={savingModal}
+                  onClick={() => void commitArticleSave(editingArticle, 'Draft')}
+                  className="px-4 py-2 border border-light-outline-variant bg-white text-light-primary text-xs font-bold rounded-[4px] hover:bg-light-surface-container-low disabled:opacity-60"
                 >
                   Save as Draft
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container"
+                  disabled={savingModal}
+                  className="px-5 py-2 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container disabled:opacity-60"
                 >
-                  {editingArticle.status === 'Draft' ? 'Save Changes' : 'Publish Article'}
+                  {savingModal
+                    ? 'Saving...'
+                    : editingArticle.status === 'Draft'
+                      ? 'Save Changes'
+                      : 'Publish Article'}
                 </button>
               </div>
             </form>

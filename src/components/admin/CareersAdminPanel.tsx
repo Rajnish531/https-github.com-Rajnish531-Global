@@ -14,7 +14,10 @@ import {
 import { useApp } from '../../context/AppContext';
 import type { ApplicationStatus, JobOpening } from '../../types';
 import { exportRowsToCsv } from '../../utils/adminAuth';
+import { downloadProtectedResume, SAVE_MESSAGES } from '../../utils/cmsApi';
 import { isSafeResumeDataUrl, isSafeUrl } from '../../utils/sanitizeHtml';
+
+const PROTECTED_RESUME_PREFIX = '/api/admin/cms/careers/applications/resume-file/';
 
 function formatFileSize(bytes?: number): string {
   if (!bytes || bytes <= 0) return '';
@@ -100,6 +103,18 @@ export const CareersAdminPanel: React.FC = () => {
   const [roleModalOpen, setRoleModalOpen] = useState(false);
   const [roleForm, setRoleForm] = useState<RoleFormState>(EMPTY_ROLE_FORM);
   const [roleError, setRoleError] = useState('');
+  const [savingRole, setSavingRole] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+
+  const flashNotice = (kind: 'success' | 'error', text: string) => {
+    setNotice({ kind, text });
+    if (kind === 'success') {
+      window.setTimeout(() => {
+        setNotice((cur) => (cur?.text === text ? null : cur));
+      }, 3500);
+    }
+  };
 
   const activeRolesCount = useMemo(
     () => jobOpenings.filter((j) => j.active).length,
@@ -149,8 +164,9 @@ export const CareersAdminPanel: React.FC = () => {
     setRoleModalOpen(true);
   };
 
-  const handleSaveRole = (e: React.FormEvent) => {
+  const handleSaveRole = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingRole) return;
     setRoleError('');
     const title = roleForm.title.trim();
     const location = roleForm.location.trim();
@@ -179,14 +195,21 @@ export const CareersAdminPanel: React.FC = () => {
       active: roleForm.active,
     };
 
-    if (roleForm.id) {
-      updateJobOpening(roleForm.id, payload);
-    } else {
-      addJobOpening(payload);
+    setSavingRole(true);
+    try {
+      if (roleForm.id) {
+        await updateJobOpening(roleForm.id, payload);
+      } else {
+        await addJobOpening(payload);
+      }
+      setRoleModalOpen(false);
+      setRoleForm(EMPTY_ROLE_FORM);
+      flashNotice('success', SAVE_MESSAGES.success);
+    } catch (err) {
+      setRoleError(err instanceof Error ? err.message : SAVE_MESSAGES.error);
+    } finally {
+      setSavingRole(false);
     }
-
-    setRoleModalOpen(false);
-    setRoleForm(EMPTY_ROLE_FORM);
   };
 
   const exportApplicationsCsv = () => {
@@ -223,6 +246,26 @@ export const CareersAdminPanel: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {notice && (
+        <div
+          role={notice.kind === 'error' ? 'alert' : 'status'}
+          className={`flex items-center justify-between gap-3 px-4 py-2.5 rounded-[6px] border text-xs font-semibold ${
+            notice.kind === 'error'
+              ? 'bg-light-error-container/50 border-light-error/30 text-light-error'
+              : 'bg-success/10 border-success/30 text-success'
+          }`}
+        >
+          <span>{notice.text}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Dismiss notification"
+            className="opacity-70 hover:opacity-100 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
       {/* Stats Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-light-outline-variant/70 rounded-[8px] p-4">
@@ -364,8 +407,19 @@ export const CareersAdminPanel: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => updateJobOpening(job.id, { active: !job.active })}
-                    className={`px-3 py-1.5 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer ${
+                    disabled={busyId === job.id}
+                    onClick={async () => {
+                      setBusyId(job.id);
+                      try {
+                        await updateJobOpening(job.id, { active: !job.active });
+                        flashNotice('success', SAVE_MESSAGES.success);
+                      } catch (err) {
+                        flashNotice('error', err instanceof Error ? err.message : SAVE_MESSAGES.error);
+                      } finally {
+                        setBusyId(null);
+                      }
+                    }}
+                    className={`px-3 py-1.5 rounded-[4px] border text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer ${
                       job.active
                         ? 'border-warning/30 text-warning hover:bg-warning/10'
                         : 'border-success/30 text-success hover:bg-success/10'
@@ -386,11 +440,20 @@ export const CareersAdminPanel: React.FC = () => {
                     <div className="inline-flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => {
-                          deleteJobOpening(job.id);
-                          setConfirmDeleteId(null);
+                        disabled={busyId === job.id}
+                        onClick={async () => {
+                          setBusyId(job.id);
+                          try {
+                            await deleteJobOpening(job.id);
+                            setConfirmDeleteId(null);
+                            flashNotice('success', SAVE_MESSAGES.success);
+                          } catch (err) {
+                            flashNotice('error', err instanceof Error ? err.message : SAVE_MESSAGES.error);
+                          } finally {
+                            setBusyId(null);
+                          }
                         }}
-                        className="px-2.5 py-1.5 rounded-[4px] bg-light-error text-white text-[11px] font-bold cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-[4px] bg-light-error text-white text-[11px] font-bold disabled:opacity-50 cursor-pointer"
                       >
                         Confirm
                       </button>
@@ -477,9 +540,20 @@ export const CareersAdminPanel: React.FC = () => {
                     app.portfolioUrl && isSafeUrl(app.portfolioUrl, false)
                       ? app.portfolioUrl
                       : null;
+                  const isProtectedResume = Boolean(
+                    app.resumeName &&
+                      app.resumeDataUrl &&
+                      app.resumeDataUrl.startsWith(PROTECTED_RESUME_PREFIX)
+                  );
                   const safeResume =
-                    app.resumeName && isSafeResumeDataUrl(app.resumeDataUrl)
-                      ? { name: app.resumeName, url: app.resumeDataUrl!, size: app.resumeSize }
+                    app.resumeName &&
+                    (isProtectedResume || isSafeResumeDataUrl(app.resumeDataUrl))
+                      ? {
+                          name: app.resumeName,
+                          url: app.resumeDataUrl!,
+                          size: app.resumeSize,
+                          protected: isProtectedResume,
+                        }
                       : null;
                   return (
                     <tr key={app.id}>
@@ -498,18 +572,41 @@ export const CareersAdminPanel: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-5 max-w-[260px]">
                         <div className="flex flex-wrap items-center gap-2 mb-1">
-                          {safeResume && (
-                            <a
-                              href={safeResume.url}
-                              download={safeResume.name}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-light-secondary-container text-[11px] font-bold text-light-primary hover:bg-light-secondary hover:text-white transition-colors"
-                              title={`Download ${safeResume.name}${safeResume.size ? ` (${formatFileSize(safeResume.size)})` : ''}`}
-                            >
-                              <FileText className="w-3 h-3 shrink-0" />
-                              <span className="truncate max-w-[140px]">{safeResume.name}</span>
-                              <Download className="w-3 h-3 shrink-0" />
-                            </a>
-                          )}
+                          {safeResume &&
+                            (safeResume.protected ? (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await downloadProtectedResume(safeResume.url, safeResume.name);
+                                  } catch (err) {
+                                    flashNotice(
+                                      'error',
+                                      err instanceof Error
+                                        ? err.message
+                                        : 'Unable to download resume file.'
+                                    );
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-light-secondary-container text-[11px] font-bold text-light-primary hover:bg-light-secondary hover:text-white transition-colors cursor-pointer"
+                                title={`Download ${safeResume.name}${safeResume.size ? ` (${formatFileSize(safeResume.size)})` : ''}`}
+                              >
+                                <FileText className="w-3 h-3 shrink-0" />
+                                <span className="truncate max-w-[140px]">{safeResume.name}</span>
+                                <Download className="w-3 h-3 shrink-0" />
+                              </button>
+                            ) : (
+                              <a
+                                href={safeResume.url}
+                                download={safeResume.name}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-light-secondary-container text-[11px] font-bold text-light-primary hover:bg-light-secondary hover:text-white transition-colors"
+                                title={`Download ${safeResume.name}${safeResume.size ? ` (${formatFileSize(safeResume.size)})` : ''}`}
+                              >
+                                <FileText className="w-3 h-3 shrink-0" />
+                                <span className="truncate max-w-[140px]">{safeResume.name}</span>
+                                <Download className="w-3 h-3 shrink-0" />
+                              </a>
+                            ))}
                           {safePortfolio && (
                             <a
                               href={safePortfolio}
@@ -529,11 +626,26 @@ export const CareersAdminPanel: React.FC = () => {
                       <td className="py-3.5 px-5">
                         <select
                           aria-label={`Application status for ${app.applicantName}`}
+                          disabled={busyId === app.id}
                           value={app.status}
-                          onChange={(e) =>
-                            updateApplicationStatus(app.id, e.target.value as ApplicationStatus)
-                          }
-                          className={`text-[11px] font-semibold rounded-[4px] border px-2 py-1 ${statusBadgeClass(app.status)}`}
+                          onChange={async (e) => {
+                            setBusyId(app.id);
+                            try {
+                              await updateApplicationStatus(
+                                app.id,
+                                e.target.value as ApplicationStatus
+                              );
+                              flashNotice('success', SAVE_MESSAGES.success);
+                            } catch (err) {
+                              flashNotice(
+                                'error',
+                                err instanceof Error ? err.message : SAVE_MESSAGES.error
+                              );
+                            } finally {
+                              setBusyId(null);
+                            }
+                          }}
+                          className={`text-[11px] font-semibold rounded-[4px] border px-2 py-1 disabled:opacity-50 ${statusBadgeClass(app.status)}`}
                         >
                           {APP_STATUSES.map((st) => (
                             <option key={st} value={st}>
@@ -550,11 +662,23 @@ export const CareersAdminPanel: React.FC = () => {
                           <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
-                              onClick={() => {
-                                deleteJobApplication(app.id);
-                                setConfirmDeleteId(null);
+                              disabled={busyId === app.id}
+                              onClick={async () => {
+                                setBusyId(app.id);
+                                try {
+                                  await deleteJobApplication(app.id);
+                                  setConfirmDeleteId(null);
+                                  flashNotice('success', SAVE_MESSAGES.success);
+                                } catch (err) {
+                                  flashNotice(
+                                    'error',
+                                    err instanceof Error ? err.message : SAVE_MESSAGES.error
+                                  );
+                                } finally {
+                                  setBusyId(null);
+                                }
                               }}
-                              className="px-2 py-1 rounded-[4px] bg-light-error text-white text-[10px] font-bold cursor-pointer"
+                              className="px-2 py-1 rounded-[4px] bg-light-error text-white text-[10px] font-bold disabled:opacity-50 cursor-pointer"
                             >
                               Delete
                             </button>
@@ -784,9 +908,10 @@ export const CareersAdminPanel: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container cursor-pointer"
+                  disabled={savingRole}
+                  className="px-5 py-2 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container disabled:opacity-60 cursor-pointer"
                 >
-                  {roleForm.id ? 'Save Changes' : 'Publish Role'}
+                  {savingRole ? 'Saving...' : roleForm.id ? 'Save Changes' : 'Publish Role'}
                 </button>
               </div>
             </form>

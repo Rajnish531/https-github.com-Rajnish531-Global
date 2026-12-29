@@ -72,48 +72,60 @@ export const AiStudioPanel: React.FC<AiStudioPanelProps> = ({
     }
   };
 
-  const saveWriterToBlog = (status: 'Draft' | 'Published') => {
+  const saveWriterToBlog = async (status: 'Draft' | 'Published') => {
     if (!writerResult) return;
-    addBlogArticle({
-      topic: 'software',
-      date: new Date().toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      }),
-      categoryLabel: writerResult.categoryLabel || 'Insights',
-      title: writerResult.title,
-      excerpt: writerResult.excerpt,
-      contentHtml: sanitizeHtml(writerResult.contentHtml),
-      status,
-      slug: writerResult.slug,
-      metaTitle: writerResult.metaTitle,
-      metaDescription: writerResult.metaDescription,
-      image: IMAGES.blogTechnology,
-      imageAlt: writerResult.title,
-      ctaLabel: writerResult.ctaLabel || 'Read Full Article →',
-      targetRoute: 'blog',
-    });
-    setWriterMsg(
-      status === 'Draft'
-        ? 'Saved to Portfolio & Blog as a Draft.'
-        : 'Published directly to your live Blog page!'
-    );
-    setTimeout(() => setWriterMsg(''), 3500);
+    setWriterErr('');
+    setWriterMsg('');
+    try {
+      await addBlogArticle({
+        topic: 'software',
+        date: new Date().toLocaleDateString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        }),
+        categoryLabel: writerResult.categoryLabel || 'Insights',
+        title: writerResult.title,
+        excerpt: writerResult.excerpt,
+        contentHtml: sanitizeHtml(writerResult.contentHtml),
+        status,
+        slug: writerResult.slug,
+        metaTitle: writerResult.metaTitle,
+        metaDescription: writerResult.metaDescription,
+        image: IMAGES.blogTechnology,
+        imageAlt: writerResult.title,
+        ctaLabel: writerResult.ctaLabel || 'Read Full Article →',
+        targetRoute: 'blog',
+      });
+      setWriterMsg(
+        status === 'Draft'
+          ? 'Saved to Portfolio & Blog as a Draft.'
+          : 'Published directly to your live Blog page!'
+      );
+      setTimeout(() => setWriterMsg(''), 3500);
+    } catch (err) {
+      setWriterErr(err instanceof Error ? err.message : 'Unable to save changes. Please try again.');
+    }
   };
 
-  const applyWriterToPage = () => {
+  const applyWriterToPage = async () => {
     if (!writerResult) return;
-    updatePageOverride(targetPage, {
-      title: writerResult.title,
-      subtitle: writerResult.excerpt,
-      primaryBtnLabel: writerResult.ctaLabel || 'Get Instant Contact',
-      metaTitle: writerResult.metaTitle,
-      metaDescription: writerResult.metaDescription,
-      slug: writerResult.slug,
-    });
-    setWriterMsg(`Applied live to the ${targetPage.toUpperCase()} page!`);
-    setTimeout(() => setWriterMsg(''), 3500);
+    setWriterErr('');
+    setWriterMsg('');
+    try {
+      await updatePageOverride(targetPage, {
+        title: writerResult.title,
+        subtitle: writerResult.excerpt,
+        primaryBtnLabel: writerResult.ctaLabel || 'Get Instant Contact',
+        metaTitle: writerResult.metaTitle,
+        metaDescription: writerResult.metaDescription,
+        slug: writerResult.slug,
+      });
+      setWriterMsg(`Applied live to the ${targetPage.toUpperCase()} page!`);
+      setTimeout(() => setWriterMsg(''), 3500);
+    } catch (err) {
+      setWriterErr(err instanceof Error ? err.message : 'Unable to save changes. Please try again.');
+    }
   };
 
   const handleRewrite = async (mode: RewriteMode) => {

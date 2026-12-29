@@ -279,3 +279,134 @@ INSERT INTO public.blog_articles (
    'Replacing paper registers with clean digital workflows for admissions, room bookings, billing, and daily reporting.',
    '/assets/images/industry_education.jpg', 'Digital portals for schools and institutions', 'View All Products →', 'products', NULL, false)
 ON CONFLICT (id) DO NOTHING;
+
+-- =============================================================================
+-- 10. ENTERPRISE ADMIN SECURITY, RBAC, MFA, SESSIONS & AUDIT LOGGING SCHEMA
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS public.admin_users (
+  id                    text PRIMARY KEY,
+  name                  text NOT NULL,
+  email                 text NOT NULL UNIQUE,
+  role                  text NOT NULL CHECK (role IN ('super_admin','admin','manager','content_editor','support_agent','read_only')),
+  extra_permissions     text[] NOT NULL DEFAULT '{}',
+  denied_permissions    text[] NOT NULL DEFAULT '{}',
+  status                text NOT NULL DEFAULT 'active' CHECK (status IN ('active','invited','suspended','deactivated')),
+  password_hash         text NOT NULL,
+  password_salt         text NOT NULL,
+  password_algo         text NOT NULL DEFAULT 'scrypt',
+  password_changed_at   timestamptz NOT NULL DEFAULT now(),
+  email_verified_at     timestamptz,
+  mfa_enabled           boolean NOT NULL DEFAULT false,
+  mfa_enrolled_at       timestamptz,
+  mfa_force_enrollment  boolean NOT NULL DEFAULT true,
+  mfa_secret_enc        text,
+  mfa_last_step         bigint,
+  failed_login_attempts integer NOT NULL DEFAULT 0,
+  locked_until          timestamptz,
+  last_login_at         timestamptz,
+  last_login_ip         inet,
+  created_by            text NOT NULL DEFAULT 'system',
+  created_at            timestamptz NOT NULL DEFAULT now(),
+  updated_at            timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.admin_invitations (
+  id                 text PRIMARY KEY,
+  name               text NOT NULL,
+  email              text NOT NULL,
+  role               text NOT NULL,
+  extra_permissions  text[] NOT NULL DEFAULT '{}',
+  denied_permissions text[] NOT NULL DEFAULT '{}',
+  token_hash         text NOT NULL UNIQUE,
+  expires_at         timestamptz NOT NULL,
+  created_by         text REFERENCES public.admin_users(id),
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  used_at            timestamptz,
+  revoked_at         timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS public.admin_sessions (
+  session_ref        text PRIMARY KEY,
+  token_hash         text NOT NULL UNIQUE,
+  user_id            text NOT NULL REFERENCES public.admin_users(id) ON DELETE CASCADE,
+  ip_address         inet NOT NULL,
+  geo_label          text,
+  geo_country        text,
+  geo_region         text,
+  geo_city           text,
+  geo_isp            text,
+  geo_provider       text,
+  browser_name       text,
+  browser_version    text,
+  os                 text,
+  device_type        text,
+  user_agent         text,
+  mfa_verified       boolean NOT NULL DEFAULT false,
+  reauth_verified_at timestamptz,
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  last_seen_at       timestamptz NOT NULL DEFAULT now(),
+  expires_at         timestamptz NOT NULL,
+  revoked_at         timestamptz,
+  revoke_reason      text
+);
+
+CREATE TABLE IF NOT EXISTS public.admin_login_activity (
+  id              text PRIMARY KEY,
+  timestamp_utc   timestamptz NOT NULL DEFAULT now(),
+  event_type      text NOT NULL,
+  user_id         text REFERENCES public.admin_users(id) ON DELETE SET NULL,
+  user_name       text,
+  user_email      text,
+  user_role       text,
+  ip_address      inet NOT NULL,
+  geo_json        jsonb NOT NULL DEFAULT '{}'::jsonb,
+  browser_name    text,
+  browser_version text,
+  os              text,
+  device_type     text,
+  user_agent      text,
+  session_ref     text,
+  status          text NOT NULL CHECK (status IN ('success','failed','warning','info')),
+  mfa_status      text NOT NULL,
+  failure_reason  text
+);
+
+CREATE TABLE IF NOT EXISTS public.admin_audit_logs (
+  id              text PRIMARY KEY,
+  sequence        bigint NOT NULL UNIQUE,
+  timestamp_utc   timestamptz NOT NULL DEFAULT now(),
+  actor_id        text REFERENCES public.admin_users(id) ON DELETE SET NULL,
+  actor_name      text NOT NULL,
+  actor_email     text NOT NULL,
+  actor_role      text NOT NULL,
+  action          text NOT NULL,
+  module          text NOT NULL,
+  target_type     text NOT NULL,
+  target_id       text,
+  summary         text NOT NULL,
+  before_state    jsonb,
+  after_state     jsonb,
+  ip_address      inet NOT NULL,
+  approx_location text,
+  browser         text,
+  os              text,
+  device_type     text,
+  session_ref     text,
+  outcome         text NOT NULL CHECK (outcome IN ('success','denied','failed')),
+  prev_hash       text NOT NULL,
+  entry_hash      text NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_login_activity_time ON public.admin_login_activity (timestamp_utc DESC);
+CREATE INDEX IF NOT EXISTS idx_login_activity_user ON public.admin_login_activity (user_email);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_seq ON public.admin_audit_logs (sequence DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_module ON public.admin_audit_logs (module, action);
+
+-- Lock down all admin security tables strictly to server-side service role (no anon access)
+ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.admin_invitations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.admin_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.admin_login_activity ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.admin_audit_logs ENABLE ROW LEVEL SECURITY;
+

@@ -67,7 +67,7 @@ function compressImageFile(file: File): Promise<{ dataUrl: string; mimeType: str
 }
 
 export const MediaManagerPanel: React.FC<MediaManagerPanelProps> = ({ onSelect, compact }) => {
-  const { mediaLibrary, addMediaAsset, updateMediaAsset, deleteMediaAsset } = useApp();
+  const { mediaLibrary, uploadMediaAsset, replaceMediaAsset, updateMediaAsset, deleteMediaAsset } = useApp();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<'all' | MediaAsset['category']>('all');
   const [dragOver, setDragOver] = useState(false);
@@ -77,6 +77,8 @@ export const MediaManagerPanel: React.FC<MediaManagerPanelProps> = ({ onSelect, 
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [aiBusyId, setAiBusyId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [altDrafts, setAltDrafts] = useState<Record<string, string>>({});
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const replaceTargetRef = useRef<string | null>(null);
   const replaceInputRef = useRef<HTMLInputElement | null>(null);
@@ -101,40 +103,63 @@ export const MediaManagerPanel: React.FC<MediaManagerPanelProps> = ({ onSelect, 
     setUploading(true);
     try {
       const list = Array.from(files);
+      let uploadedCount = 0;
       for (const file of list) {
         if (!file.type.startsWith('image/')) {
           setErrorMsg('Please drop or select image files (JPG, PNG, WebP, GIF, SVG).');
           continue;
         }
-        const { dataUrl, mimeType } = await compressImageFile(file);
+        const { dataUrl } = await compressImageFile(file);
         const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
         if (replaceId) {
-          updateMediaAsset(replaceId, {
-            url: dataUrl,
-            mimeType,
+          await replaceMediaAsset(replaceId, {
+            dataUrl,
             name: cleanName || 'Updated Image',
-            uploadedAt: new Date().toISOString().slice(0, 10),
           });
-          setStatusMsg('Image replaced and auto-optimized.');
+          setStatusMsg('Image replaced and saved permanently on server.');
         } else {
-          addMediaAsset({
+          await uploadMediaAsset({
             name: cleanName || 'Uploaded Image',
-            url: dataUrl,
+            dataUrl,
             alt: cleanName || 'Global Infosoft visual asset',
             category: 'uploaded',
-            mimeType,
           });
-          setStatusMsg(`Uploaded & optimized ${list.length} image${list.length > 1 ? 's' : ''}.`);
+          uploadedCount += 1;
         }
+      }
+      if (!replaceId && uploadedCount > 0) {
+        setStatusMsg(
+          `Uploaded & permanently saved ${uploadedCount} image${uploadedCount > 1 ? 's' : ''}.`
+        );
       }
       setTimeout(() => setStatusMsg(''), 3500);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Image upload failed.');
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to save changes. Please try again.');
     } finally {
       setUploading(false);
       replaceTargetRef.current = null;
       if (fileInputRef.current) fileInputRef.current.value = '';
       if (replaceInputRef.current) replaceInputRef.current.value = '';
+    }
+  };
+
+  const handleSaveAlt = async (asset: MediaAsset) => {
+    const nextAlt = (altDrafts[asset.id] ?? asset.alt).trim();
+    setBusyId(asset.id);
+    setErrorMsg('');
+    try {
+      await updateMediaAsset(asset.id, { alt: nextAlt });
+      setAltDrafts((prev) => {
+        const copy = { ...prev };
+        delete copy[asset.id];
+        return copy;
+      });
+      setStatusMsg('Changes saved successfully.');
+      setTimeout(() => setStatusMsg(''), 2500);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to save changes. Please try again.');
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -157,8 +182,8 @@ export const MediaManagerPanel: React.FC<MediaManagerPanelProps> = ({ onSelect, 
         asset.url.startsWith('data:image/') ? asset.url : undefined
       );
       if (alt) {
-        updateMediaAsset(asset.id, { alt });
-        setStatusMsg(`AI SEO alt-text updated for "${asset.name}".`);
+        await updateMediaAsset(asset.id, { alt });
+        setStatusMsg(`AI SEO alt-text saved for "${asset.name}".`);
         setTimeout(() => setStatusMsg(''), 3000);
       }
     } catch (err) {
@@ -317,12 +342,32 @@ export const MediaManagerPanel: React.FC<MediaManagerPanelProps> = ({ onSelect, 
                     <label className="text-[10px] font-semibold text-light-on-surface-variant">
                       SEO Alt-Text
                     </label>
-                    <input
-                      type="text"
-                      value={asset.alt}
-                      onChange={(e) => updateMediaAsset(asset.id, { alt: e.target.value })}
-                      className="w-full rounded-[4px] text-[11px] bg-light-surface px-2 py-1"
-                    />
+                    <div className="flex gap-1">
+                      <input
+                        type="text"
+                        value={altDrafts[asset.id] ?? asset.alt}
+                        onChange={(e) =>
+                          setAltDrafts((prev) => ({ ...prev, [asset.id]: e.target.value }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleSaveAlt(asset);
+                          }
+                        }}
+                        className="flex-1 min-w-0 rounded-[4px] border border-light-outline-variant text-[11px] bg-light-surface px-2 py-1"
+                      />
+                      {altDrafts[asset.id] !== undefined && altDrafts[asset.id] !== asset.alt && (
+                        <button
+                          type="button"
+                          disabled={busyId === asset.id}
+                          onClick={() => void handleSaveAlt(asset)}
+                          className="px-2 py-1 rounded-[4px] bg-light-primary text-white text-[10px] font-bold shrink-0 cursor-pointer disabled:opacity-50"
+                        >
+                          {busyId === asset.id ? '...' : 'Save'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -377,11 +422,26 @@ export const MediaManagerPanel: React.FC<MediaManagerPanelProps> = ({ onSelect, 
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => {
-                            deleteMediaAsset(asset.id);
-                            setConfirmDeleteId(null);
+                          disabled={busyId === asset.id}
+                          onClick={async () => {
+                            setBusyId(asset.id);
+                            setErrorMsg('');
+                            try {
+                              await deleteMediaAsset(asset.id);
+                              setConfirmDeleteId(null);
+                              setStatusMsg('Image removed from Media Library.');
+                              setTimeout(() => setStatusMsg(''), 2500);
+                            } catch (err) {
+                              setErrorMsg(
+                                err instanceof Error
+                                  ? err.message
+                                  : 'Unable to delete image. Please try again.'
+                              );
+                            } finally {
+                              setBusyId(null);
+                            }
                           }}
-                          className="px-2 py-1 bg-light-error text-white text-[10px] font-bold rounded-[4px] cursor-pointer"
+                          className="px-2 py-1 bg-light-error text-white text-[10px] font-bold rounded-[4px] cursor-pointer disabled:opacity-50"
                         >
                           Delete
                         </button>

@@ -3,6 +3,10 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { GoogleGenAI } from '@google/genai';
+import { createAdminSecurityRouter } from './server/adminRoutes.ts';
+import { createCmsRouters } from './server/cmsRoutes.ts';
+import { CmsDataStore } from './server/cmsStore.ts';
+import { SecurityDataStore, getTrustedClientIp, userHasPermission } from './server/security.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const MODEL_TEXT = 'gemini-helium';
@@ -50,16 +54,53 @@ async function startServer() {
   const app = express();
   app.disable('x-powered-by');
 
-  // Baseline security headers
-  app.use((_req, res, next) => {
+  // Hardened HTTP security headers (iframe-compatible with AI Studio preview)
+  app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
     next();
   });
 
-  app.use(express.json({ limit: '6mb' }));
+  app.use(express.json({ limit: '10mb' }));
+
+  const dataDir = path.resolve(import.meta.dirname, 'data');
+  const securityStore = new SecurityDataStore(dataDir);
+  const cmsStore = new CmsDataStore(dataDir);
+  const { router: adminSecurityRouter, requireAdminAuth, requirePermission } =
+    createAdminSecurityRouter(securityStore);
+  const { publicRouter: cmsPublicRouter, adminRouter: cmsAdminRouter } = createCmsRouters(
+    cmsStore,
+    securityStore,
+    requireAdminAuth,
+    requirePermission
+  );
+
+  // Serve permanently uploaded media safely (immutable UUID filenames, nosniff, SVG CSP sandbox)
+  app.get('/uploads/:filename', (req, res) => {
+    const resolved = cmsStore.resolveUploadedImagePath(req.params.filename);
+    if (!resolved) {
+      res.status(404).end();
+      return;
+    }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('Content-Type', resolved.mimeType);
+    if (resolved.mimeType === 'image/svg+xml') {
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    }
+    res.sendFile(resolved.fullPath);
+  });
+
+  // Mount enterprise admin authentication, MFA, RBAC, user management & audit trail APIs
+  app.use('/api/admin', adminSecurityRouter);
+  // Mount authoritative CMS persistence APIs (published public read + RBAC-protected admin writes)
+  app.use('/api/cms', cmsPublicRouter);
+  app.use('/api/admin/cms', cmsAdminRouter);
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, aiReady: Boolean(process.env.GEMINI_API_KEY) });
@@ -73,8 +114,7 @@ async function startServer() {
     });
   });
 
-  // Lead-generation enquiry & support ticket endpoints with validation, honeypot spam protection, rate limiting & disk persistence
-  const dataDir = path.resolve(import.meta.dirname, 'data');
+  // Lead-generation enquiry & support ticket endpoints with validation, honeypot spam protection, trusted-IP rate limiting & disk persistence
   const submissionsFile = path.join(dataDir, 'submissions.json');
   const submissionHits = new Map<string, { count: number; resetAt: number }>();
 
@@ -120,17 +160,17 @@ async function startServer() {
 
   const writeSubmissions = (store: PersistedSubmissions): void => {
     try {
-      if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
-      fs.writeFileSync(submissionsFile, JSON.stringify(store, null, 2), 'utf8');
+      if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+      const tmp = `${submissionsFile}.${process.pid}.${Date.now()}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(store, null, 2), { encoding: 'utf8', mode: 0o600 });
+      fs.renameSync(tmp, submissionsFile);
     } catch (err) {
       console.error('[Submissions] Could not persist submission:', err instanceof Error ? err.message : err);
     }
   };
 
   const checkRateLimit = (req: express.Request, res: express.Response): boolean => {
-    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
-      .split(',')[0]
-      .trim();
+    const ip = getTrustedClientIp(req);
     const now = Date.now();
     const bucket = submissionHits.get(ip);
     if (!bucket || now > bucket.resetAt) {
@@ -148,7 +188,26 @@ async function startServer() {
     return true;
   };
 
-  app.post('/api/enquiries', (req, res) => {
+  // Authenticated read of persisted enquiries & support tickets (unified from authoritative cmsStore)
+  app.get('/api/admin/submissions', requireAdminAuth, (req, res) => {
+    const user = req.adminAuth!.user;
+    const canViewEnq = userHasPermission(user, 'enquiries.view');
+    const canViewTkt = userHasPermission(user, 'tickets.view');
+
+    if (!canViewEnq && !canViewTkt) {
+      res.status(403).json({ ok: false, error: 'Permission denied.' });
+      return;
+    }
+
+    const current = cmsStore.getCurrentStateReadOnly();
+    res.json({
+      ok: true,
+      enquiries: canViewEnq ? current.enquiries : [],
+      tickets: canViewTkt ? current.tickets : [],
+    });
+  });
+
+  app.post('/api/enquiries', async (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     if (String(body.website || '').trim().length > 0) {
       res.status(400).json({ ok: false, error: 'Submission rejected.' });
@@ -160,7 +219,9 @@ async function startServer() {
     const contact = String(body.contact || body.email || '').trim().slice(0, 160);
     const company = String(body.company || '').trim().slice(0, 120);
     const service = String(body.service || 'General Enquiry').trim().slice(0, 120);
-    const channel = String(body.channel || 'Email').trim().slice(0, 40);
+    const channelRaw = String(body.channel || 'Email').trim();
+    const channel: 'Email' | 'WhatsApp' | 'Video Call' =
+      channelRaw === 'WhatsApp' || channelRaw === 'Video Call' ? channelRaw : 'Email';
     const message = String(body.message || '').trim().slice(0, 2000);
     const sourcePage = String(body.sourcePage || '').trim().slice(0, 160);
 
@@ -185,26 +246,58 @@ async function startServer() {
       return;
     }
 
-    const referenceId = `GI-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-    const store = readSubmissions();
-    store.enquiries.unshift({
-      referenceId,
-      name,
-      contact,
-      company: company || undefined,
-      service,
-      channel,
-      message,
-      sourcePage,
-      receivedAt: new Date().toISOString(),
-    });
-    if (store.enquiries.length > 500) store.enquiries.length = 500;
-    writeSubmissions(store);
+    try {
+      const referenceId = `GI-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const { result } = await cmsStore.mutate(
+        'enquiries',
+        { email: looksLikeEmail ? contact : 'public-visitor', name },
+        {
+          targetId: referenceId,
+          summary: `New enquiry received from ${name} (${service}).`,
+          affectsPublic: false,
+        },
+        (draft) => {
+          const entry = {
+            id: referenceId,
+            contact: name,
+            company: company || undefined,
+            email: looksLikeEmail ? contact : undefined,
+            phone: looksLikeEmail ? undefined : contact,
+            interest: service,
+            channel,
+            status: 'New' as const,
+            details: sourcePage ? `[${sourcePage}] ${message}` : message,
+            createdAt: new Date().toISOString().slice(0, 10),
+          };
+          draft.enquiries.unshift(entry);
+          return entry;
+        }
+      );
 
-    res.status(201).json({ ok: true, referenceId });
+      // Keep legacy submissions.json mirrored safely for backward compatibility
+      const store = readSubmissions();
+      store.enquiries.unshift({
+        referenceId,
+        name,
+        contact,
+        company: company || undefined,
+        service,
+        channel,
+        message,
+        sourcePage,
+        receivedAt: new Date().toISOString(),
+      });
+      if (store.enquiries.length > 500) store.enquiries.length = 500;
+      writeSubmissions(store);
+
+      res.status(201).json({ ok: true, referenceId, data: result });
+    } catch (err) {
+      console.error('[Enquiries]', err instanceof Error ? err.message : err);
+      res.status(500).json({ ok: false, error: 'Unable to save your enquiry right now. Please try again.' });
+    }
   });
 
-  app.post('/api/tickets', (req, res) => {
+  app.post('/api/tickets', async (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     if (String(body.website || '').trim().length > 0) {
       res.status(400).json({ ok: false, error: 'Submission rejected.' });
@@ -217,7 +310,9 @@ async function startServer() {
     const company = String(body.company || '').trim().slice(0, 120);
     const system = String(body.system || 'General System').trim().slice(0, 120);
     const urgency = String(body.urgency || 'Normal').trim().slice(0, 80);
-    const channel = String(body.channel || 'Email').trim().slice(0, 40);
+    const channelRaw = String(body.channel || 'Email').trim();
+    const channel: 'Email' | 'WhatsApp' | 'Video Call' =
+      channelRaw === 'WhatsApp' || channelRaw === 'Video Call' ? channelRaw : 'Email';
     const description = String(body.description || '').trim().slice(0, 2000);
 
     if (requester.length < 2) {
@@ -233,27 +328,59 @@ async function startServer() {
       return;
     }
 
-    const referenceId = `SUP-${Math.floor(1000 + Math.random() * 9000)}`;
-    const store = readSubmissions();
-    store.tickets.unshift({
-      referenceId,
-      requester,
-      email,
-      company: company || undefined,
-      system,
-      urgency,
-      channel,
-      description,
-      receivedAt: new Date().toISOString(),
-    });
-    if (store.tickets.length > 500) store.tickets.length = 500;
-    writeSubmissions(store);
+    try {
+      const referenceId = `SUP-${Math.floor(1000 + Math.random() * 9000)}`;
+      const ticketId = `#${referenceId}`;
+      const { result } = await cmsStore.mutate(
+        'tickets',
+        { email, name: requester },
+        {
+          targetId: ticketId,
+          summary: `New support ticket ${ticketId} from ${requester} (${system}).`,
+          affectsPublic: false,
+        },
+        (draft) => {
+          const ticket = {
+            id: ticketId,
+            system,
+            channel,
+            status: 'Open' as const,
+            requester,
+            company: company || undefined,
+            email,
+            urgency,
+            description,
+            createdAt: new Date().toISOString().slice(0, 10),
+          };
+          draft.tickets.unshift(ticket);
+          return ticket;
+        }
+      );
 
-    res.status(201).json({ ok: true, referenceId });
+      const store = readSubmissions();
+      store.tickets.unshift({
+        referenceId,
+        requester,
+        email,
+        company: company || undefined,
+        system,
+        urgency,
+        channel,
+        description,
+        receivedAt: new Date().toISOString(),
+      });
+      if (store.tickets.length > 500) store.tickets.length = 500;
+      writeSubmissions(store);
+
+      res.status(201).json({ ok: true, referenceId, data: result });
+    } catch (err) {
+      console.error('[Tickets]', err instanceof Error ? err.message : err);
+      res.status(500).json({ ok: false, error: 'Unable to save your support ticket right now. Please try again.' });
+    }
   });
 
-  // 1. AI Content & Blog Writer
-  app.post('/api/ai/write', async (req, res) => {
+  // 1. AI Content & Blog Writer (protected by Admin Auth + content.ai RBAC)
+  app.post('/api/ai/write', requireAdminAuth, requirePermission('content.ai'), async (req, res) => {
     if (!requireApiKey(res)) return;
     const topic = String(req.body?.topic || '').trim().slice(0, 300);
     const kind = String(req.body?.kind || 'blog').trim();
@@ -316,8 +443,8 @@ async function startServer() {
     }
   });
 
-  // 2. AI Grammar, Rewrite & Hindi/English Translation
-  app.post('/api/ai/rewrite', async (req, res) => {
+  // 2. AI Grammar, Rewrite & Hindi/English Translation (protected)
+  app.post('/api/ai/rewrite', requireAdminAuth, requirePermission('content.ai'), async (req, res) => {
     if (!requireApiKey(res)) return;
     const text = String(req.body?.text || '').trim().slice(0, 8000);
     const mode = String(req.body?.mode || 'professional').trim();
@@ -353,8 +480,8 @@ async function startServer() {
     }
   });
 
-  // 3. AI SEO Metadata Generator
-  app.post('/api/ai/seo', async (req, res) => {
+  // 3. AI SEO Metadata Generator (protected)
+  app.post('/api/ai/seo', requireAdminAuth, requirePermission('content.ai'), async (req, res) => {
     if (!requireApiKey(res)) return;
     const title = String(req.body?.title || '').trim().slice(0, 300);
     const content = String(req.body?.content || '').trim().slice(0, 3000);
@@ -393,8 +520,8 @@ async function startServer() {
     }
   });
 
-  // 4. AI SEO Alt-Text Generator (supports optional multimodal image upload)
-  app.post('/api/ai/alt-text', async (req, res) => {
+  // 4. AI SEO Alt-Text Generator (protected)
+  app.post('/api/ai/alt-text', requireAdminAuth, requirePermission('content.ai'), async (req, res) => {
     if (!requireApiKey(res)) return;
     const context = String(req.body?.context || '').trim().slice(0, 400);
     const imageDataUrl = String(req.body?.imageDataUrl || '');

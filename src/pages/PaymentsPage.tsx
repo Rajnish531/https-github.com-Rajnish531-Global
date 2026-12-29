@@ -76,6 +76,8 @@ export const PaymentsPage: React.FC = () => {
 
   // Completed receipt
   const [receiptId, setReceiptId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const selectedItemLabel =
     purpose === 'product'
@@ -106,22 +108,33 @@ export const PaymentsPage: React.FC = () => {
     setPromoMessage(`Code "${promo.trim().toUpperCase()}" noted for invoice verification.`);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const record = addPaymentRecord({
-      purpose,
-      item: selectedItemLabel,
-      tier: purpose === 'product' ? tier : purpose === 'support' ? 'Support Plan' : 'Invoice Payment',
-      method,
-      billingName: billingName.trim(),
-      billingEmail: billingEmail.trim(),
-      amount: summaryAmount,
-      status: method === 'transfer' ? 'Pending' : 'Paid',
-      reference: utrRef.trim() || undefined,
-      currency: paymentGateway.currency,
-      gateway: paymentGateway.provider,
-    });
-    setReceiptId(record.id);
+    if (submitting) return;
+    setSubmitError('');
+    setSubmitting(true);
+    try {
+      const record = await addPaymentRecord({
+        purpose,
+        item: selectedItemLabel,
+        tier: purpose === 'product' ? tier : purpose === 'support' ? 'Support Plan' : 'Invoice Payment',
+        method,
+        billingName: billingName.trim(),
+        billingEmail: billingEmail.trim(),
+        amount: summaryAmount,
+        status: method === 'transfer' ? 'Pending' : 'Paid',
+        reference: utrRef.trim() || undefined,
+        currency: paymentGateway.currency,
+        gateway: paymentGateway.provider,
+      });
+      setReceiptId(record.id);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Unable to record payment entry. Please try again.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -636,11 +649,21 @@ export const PaymentsPage: React.FC = () => {
                     )}
                   </div>
 
+                  {submitError && (
+                    <div
+                      role="alert"
+                      className="rounded-[6px] bg-light-error-container/50 border border-light-error/30 px-3 py-2 text-xs font-semibold text-light-error"
+                    >
+                      {submitError}
+                    </div>
+                  )}
+
                   <button
                     type="submit"
-                    className="w-full py-3.5 bg-light-primary text-white text-sm font-bold rounded-[4px] hover:bg-light-primary-container transition-colors"
+                    disabled={submitting}
+                    className="w-full py-3.5 bg-light-primary text-white text-sm font-bold rounded-[4px] hover:bg-light-primary-container disabled:opacity-60 transition-colors"
                   >
-                    Confirm &amp; Generate Receipt
+                    {submitting ? 'Saving Receipt...' : 'Confirm & Generate Receipt'}
                   </button>
                   <p className="text-[11px] text-light-on-surface-variant text-center leading-relaxed">
                     Preview checkout interface — no real card charge is performed.

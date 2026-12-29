@@ -21,6 +21,8 @@ export const BlogPage: React.FC = () => {
   const [filter, setFilter] = useState<TopicFilter>('all');
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+  const [subscribing, setSubscribing] = useState(false);
+  const [subscribeError, setSubscribeError] = useState('');
   const [activeArticle, setActiveArticle] = useState<BlogArticle | null>(null);
 
   const override = pageOverrides.blog;
@@ -111,12 +113,22 @@ export const BlogPage: React.FC = () => {
     return a.topic === filter;
   });
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
-    addSubscriber(email.trim());
-    setSubscribed(true);
-    setEmail('');
+    if (!email.trim() || subscribing) return;
+    setSubscribeError('');
+    setSubscribing(true);
+    try {
+      await addSubscriber(email.trim());
+      setSubscribed(true);
+      setEmail('');
+    } catch (err) {
+      setSubscribeError(
+        err instanceof Error ? err.message : 'Unable to save subscription. Please try again.'
+      );
+    } finally {
+      setSubscribing(false);
+    }
   };
 
   const openArticle = (article: BlogArticle) => {
@@ -328,25 +340,33 @@ export const BlogPage: React.FC = () => {
                 <span>You are subscribed to Global Infosoft updates.</span>
               </div>
             ) : (
-              <form
-                onSubmit={handleSubscribe}
-                className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto"
-              >
-                <input
-                  required
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your work email"
-                  className="sm:w-72 px-4 py-2.5 rounded-[4px] text-sm bg-white text-light-on-surface border-0"
-                />
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 bg-dark-secondary text-light-primary text-sm font-bold rounded-[4px] hover:bg-white transition-colors whitespace-nowrap"
+              <div className="w-full lg:w-auto space-y-2">
+                <form
+                  onSubmit={handleSubscribe}
+                  className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto"
                 >
-                  Subscribe
-                </button>
-              </form>
+                  <input
+                    required
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Enter your work email"
+                    className="sm:w-72 px-4 py-2.5 rounded-[4px] text-sm bg-white text-light-on-surface border-0"
+                  />
+                  <button
+                    type="submit"
+                    disabled={subscribing}
+                    className="px-6 py-2.5 bg-dark-secondary text-light-primary text-sm font-bold rounded-[4px] hover:bg-white disabled:opacity-60 transition-colors whitespace-nowrap"
+                  >
+                    {subscribing ? 'Subscribing...' : 'Subscribe'}
+                  </button>
+                </form>
+                {subscribeError && (
+                  <p role="alert" className="text-xs font-semibold text-white/95 bg-light-error/30 border border-white/25 rounded-[4px] px-3 py-1.5">
+                    {subscribeError}
+                  </p>
+                )}
+              </div>
             )}
           </div>
         </div>

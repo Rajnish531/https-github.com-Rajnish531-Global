@@ -27,7 +27,9 @@ const PROVIDERS: { id: PaymentGatewayProvider; label: string; desc: string }[] =
 export const PaymentGatewayPanel: React.FC = () => {
   const { paymentGateway, updatePaymentGateway, navigate } = useApp();
   const [form, setForm] = useState<PaymentGatewayConfig>(paymentGateway);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [methodWarning, setMethodWarning] = useState('');
   const [serverStatus, setServerStatus] = useState<GatewayServerStatus | null>(null);
 
@@ -60,20 +62,33 @@ export const PaymentGatewayPanel: React.FC = () => {
     setForm({ ...form, enabledMethods: next });
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    updatePaymentGateway({
-      ...form,
-      merchantName: form.merchantName.trim() || 'Global Infosoft',
-      publicKeyId: form.publicKeyId.trim(),
-      upiId: form.upiId.trim(),
-      bankName: form.bankName.trim(),
-      bankAccountNumber: form.bankAccountNumber.trim(),
-      bankIfscSwift: form.bankIfscSwift.trim(),
-      autoInvoicePrefix: form.autoInvoicePrefix.trim() || 'TXN-2026',
-    });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
+    if (saving) return;
+    setSaving(true);
+    setSaved(false);
+    setSaveError('');
+    try {
+      const updated = await updatePaymentGateway({
+        ...form,
+        merchantName: form.merchantName.trim() || 'Global Infosoft',
+        publicKeyId: form.publicKeyId.trim(),
+        upiId: form.upiId.trim(),
+        bankName: form.bankName.trim(),
+        bankAccountNumber: form.bankAccountNumber.trim(),
+        bankIfscSwift: form.bankIfscSwift.trim(),
+        autoInvoicePrefix: form.autoInvoicePrefix.trim() || 'TXN-2026',
+      });
+      setForm(updated);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3500);
+    } catch (err) {
+      setSaveError(
+        err instanceof Error ? err.message : 'Unable to save changes. Please try again.'
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   const activeProviderReady =
@@ -348,14 +363,20 @@ export const PaymentGatewayPanel: React.FC = () => {
         <div className="pt-2 border-t border-light-outline-variant/50 flex flex-wrap items-center gap-3">
           <button
             type="submit"
-            className="px-6 py-2.5 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container transition-colors"
+            disabled={saving}
+            className="px-6 py-2.5 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container disabled:opacity-60 transition-colors"
           >
-            Save Gateway Settings
+            {saving ? 'Saving...' : 'Save Gateway Settings'}
           </button>
           {saved && (
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-success">
               <CheckCircle2 className="w-4 h-4" />
-              Gateway settings updated live
+              Changes saved successfully.
+            </span>
+          )}
+          {saveError && (
+            <span role="alert" className="text-xs font-semibold text-light-error">
+              {saveError}
             </span>
           )}
         </div>
