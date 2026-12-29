@@ -54,6 +54,14 @@ async function startServer() {
     res.json({ ok: true, aiReady: Boolean(process.env.GEMINI_API_KEY) });
   });
 
+  app.get('/api/payments/status', (_req, res) => {
+    res.json({
+      cashfreeConfigured: Boolean(process.env.CASHFREE_APP_ID && process.env.CASHFREE_SECRET_KEY),
+      payuConfigured: Boolean(process.env.PAYU_MERCHANT_KEY && process.env.PAYU_MERCHANT_SALT),
+      paypalConfigured: Boolean(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET),
+    });
+  });
+
   // 1. AI Content & Blog Writer
   app.post('/api/ai/write', async (req, res) => {
     if (!requireApiKey(res)) return;

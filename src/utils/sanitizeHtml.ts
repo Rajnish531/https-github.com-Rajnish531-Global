@@ -44,6 +44,14 @@ export function isSafeUrl(raw: string, allowDataImage = false): boolean {
   }
 }
 
+export function isSafeResumeDataUrl(raw?: string): boolean {
+  const value = (raw || '').trim();
+  if (!value) return false;
+  return /^data:(application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|text\/plain);base64,[a-zA-Z0-9+/=]+$/.test(
+    value
+  );
+}
+
 function sanitizeNode(node: Node, doc: Document): Node | null {
   if (node.nodeType === Node.TEXT_NODE) {
     return doc.createTextNode(node.textContent || '');

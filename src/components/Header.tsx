@@ -55,7 +55,7 @@ export const Header: React.FC = () => {
           </div>
         </a>
 
-        <nav className="hidden xl:flex items-center gap-6 text-[13px] font-semibold">
+        <nav className="hidden xl:flex items-center gap-5 text-[13px] font-semibold">
           {NAV_LINKS.map((link) => {
             const isActive = route === link.route;
             return (

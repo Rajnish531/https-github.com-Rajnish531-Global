@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, X } from 'lucide-react';
 import { BrandWatermark } from '../components/BrandWatermark';
 import { SafeImage } from '../components/SafeImage';
@@ -22,6 +22,21 @@ export const BlogPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
   const [activeArticle, setActiveArticle] = useState<BlogArticle | null>(null);
+
+  useEffect(() => {
+    if (!activeArticle) return;
+    const prevTitle = document.title;
+    const descEl = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    const prevDesc = descEl?.getAttribute('content') || '';
+    document.title = activeArticle.metaTitle || `${activeArticle.title} – Global Infosoft`;
+    if (descEl && (activeArticle.metaDescription || activeArticle.excerpt)) {
+      descEl.setAttribute('content', activeArticle.metaDescription || activeArticle.excerpt);
+    }
+    return () => {
+      document.title = prevTitle;
+      if (descEl) descEl.setAttribute('content', prevDesc);
+    };
+  }, [activeArticle]);
 
   const override = pageOverrides.blog;
   const publishedArticles = articles.filter((a) => a.status !== 'Draft');

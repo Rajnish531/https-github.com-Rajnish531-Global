@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Building,
   CheckCircle2,
@@ -29,14 +29,32 @@ const PRODUCT_LIST = [
 const SUPPORT_LIST = ['On-Demand Support', 'Monthly Care Plan', 'Dedicated Retainer'];
 
 export const PaymentsPage: React.FC = () => {
-  const { addPaymentRecord, settings } = useApp();
+  const { addPaymentRecord, settings, pageOverrides, paymentGateway } = useApp();
+  const override = pageOverrides.payments;
+
+  const availableMethods = useMemo(() => {
+    const all: { id: PayMethod; label: string; icon: React.FC<{ className?: string }> }[] = [
+      { id: 'card', label: 'Card', icon: CreditCard },
+      { id: 'upi', label: 'UPI / QR', icon: QrCode },
+      { id: 'netbanking', label: 'Net Banking', icon: Landmark },
+      { id: 'transfer', label: 'Bank Transfer', icon: Building },
+    ];
+    const filtered = all.filter((m) => paymentGateway.enabledMethods[m.id]);
+    return filtered.length > 0 ? filtered : all;
+  }, [paymentGateway.enabledMethods]);
 
   const [purpose, setPurpose] = useState<Purpose>('product');
   const [selectedProduct, setSelectedProduct] = useState(PRODUCT_LIST[0]);
   const [selectedSupport, setSelectedSupport] = useState(SUPPORT_LIST[1]);
   const [invoiceRef, setInvoiceRef] = useState('');
   const [tier, setTier] = useState('Business Suite Plan');
-  const [method, setMethod] = useState<PayMethod>('card');
+  const [method, setMethod] = useState<PayMethod>(availableMethods[0].id);
+
+  useEffect(() => {
+    if (!availableMethods.some((m) => m.id === method)) {
+      setMethod(availableMethods[0].id);
+    }
+  }, [availableMethods, method]);
 
   // Method-specific preview fields
   const [cardNumber, setCardNumber] = useState('');
@@ -98,6 +116,10 @@ export const PaymentsPage: React.FC = () => {
       billingName: billingName.trim(),
       billingEmail: billingEmail.trim(),
       amount: summaryAmount,
+      status: method === 'transfer' ? 'Pending' : 'Paid',
+      reference: utrRef.trim() || undefined,
+      currency: paymentGateway.currency,
+      gateway: paymentGateway.provider,
     });
     setReceiptId(record.id);
   };
@@ -112,16 +134,31 @@ export const PaymentsPage: React.FC = () => {
               Payment Gateway
             </p>
             <h1 className="font-headline font-semibold text-3xl sm:text-display-md text-light-primary mb-3">
-              Software Licensing &amp; Invoice Payments
+              {override?.title || 'Software Licensing & Invoice Payments'}
             </h1>
             <p className="text-sm sm:text-base text-light-on-surface-variant">
-              Complete software license orders, technical support retainers, or project invoice
-              payments using your preferred method.
+              {override?.subtitle ||
+                'Complete software license orders, technical support retainers, or project invoice payments using your preferred method.'}
             </p>
           </div>
-          <div className="inline-flex items-center gap-2 px-4 py-2 bg-success/10 border border-success/20 text-success text-xs font-bold rounded-[4px] self-start">
-            <Lock className="w-4 h-4 shrink-0" />
-            <span>Encrypted Checkout Session</span>
+          <div className="flex flex-wrap items-center gap-2 self-start">
+            <span className="inline-flex items-center gap-1.5 px-3 py-2 bg-light-surface-container-low border border-light-outline-variant text-light-primary text-xs font-bold rounded-[4px] uppercase">
+              {paymentGateway.provider} • {paymentGateway.currency}
+            </span>
+            <div
+              className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-[4px] border ${
+                paymentGateway.mode === 'live'
+                  ? 'bg-success/10 border-success/20 text-success'
+                  : 'bg-warning/10 border-warning/30 text-warning'
+              }`}
+            >
+              <Lock className="w-4 h-4 shrink-0" />
+              <span>
+                {paymentGateway.mode === 'live'
+                  ? 'Encrypted Live Checkout'
+                  : 'Test / Sandbox Mode'}
+              </span>
+            </div>
           </div>
         </div>
       </section>
@@ -310,14 +347,7 @@ export const PaymentsPage: React.FC = () => {
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {(
-                      [
-                        { id: 'card', label: 'Card', icon: CreditCard },
-                        { id: 'upi', label: 'UPI / QR', icon: QrCode },
-                        { id: 'netbanking', label: 'Net Banking', icon: Landmark },
-                        { id: 'transfer', label: 'Bank Transfer', icon: Building },
-                      ] as { id: PayMethod; label: string; icon: React.FC<{ className?: string }> }[]
-                    ).map((m) => {
+                    {availableMethods.map((m) => {
                       const Icon = m.icon;
                       return (
                         <button
@@ -382,8 +412,16 @@ export const PaymentsPage: React.FC = () => {
 
                   {method === 'upi' && (
                     <div className="space-y-3 pt-1">
+                      {paymentGateway.upiId && (
+                        <div className="bg-light-surface-container-low border border-light-outline-variant/60 rounded-[6px] p-3 text-xs flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-light-on-surface-variant">Pay to Business UPI ID:</span>
+                          <span className="font-mono font-bold text-light-primary">
+                            {paymentGateway.upiId}
+                          </span>
+                        </div>
+                      )}
                       <label className="block text-xs font-semibold text-light-primary">
-                        UPI ID
+                        Your UPI ID
                       </label>
                       <div className="flex gap-2">
                         <input
@@ -436,18 +474,28 @@ export const PaymentsPage: React.FC = () => {
                       <div className="bg-light-surface-container-low border border-light-outline-variant/60 rounded-[6px] p-4 text-xs space-y-1.5 font-mono">
                         <div>
                           <span className="text-light-on-surface-variant">Beneficiary:</span>{' '}
-                          <span className="font-semibold text-light-primary">Global Infosoft</span>
+                          <span className="font-semibold text-light-primary">
+                            {paymentGateway.merchantName || 'Global Infosoft'}
+                          </span>
                         </div>
+                        {paymentGateway.bankName && (
+                          <div>
+                            <span className="text-light-on-surface-variant">Bank:</span>{' '}
+                            <span className="font-semibold text-light-primary">
+                              {paymentGateway.bankName}
+                            </span>
+                          </div>
+                        )}
                         <div>
                           <span className="text-light-on-surface-variant">Account No:</span>{' '}
                           <span className="font-semibold text-light-primary">
-                            [Account Number Placeholder]
+                            {paymentGateway.bankAccountNumber || 'Configure in Admin > Payments'}
                           </span>
                         </div>
                         <div>
-                          <span className="text-light-on-surface-variant">IFSC Code:</span>{' '}
+                          <span className="text-light-on-surface-variant">IFSC / SWIFT:</span>{' '}
                           <span className="font-semibold text-light-primary">
-                            [IFSC Code Placeholder]
+                            {paymentGateway.bankIfscSwift || 'Configure in Admin > Payments'}
                           </span>
                         </div>
                       </div>
@@ -547,6 +595,12 @@ export const PaymentsPage: React.FC = () => {
                         <span className="font-semibold text-light-primary">{tier}</span>
                       </div>
                     )}
+                    <div className="flex justify-between gap-3">
+                      <span className="text-light-on-surface-variant">Gateway</span>
+                      <span className="font-semibold text-light-primary uppercase">
+                        {paymentGateway.provider}
+                      </span>
+                    </div>
                     <div className="flex justify-between gap-3">
                       <span className="text-light-on-surface-variant">Method</span>
                       <span className="font-semibold text-light-primary uppercase">{method}</span>

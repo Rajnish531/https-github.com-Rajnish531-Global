@@ -49,10 +49,11 @@ export const SeoHead: React.FC = () => {
       setMeta('name', 'twitter:site', seo.twitterHandle.trim());
     }
 
-    const baseUrl = window.location.origin + window.location.pathname;
+    const baseUrl = 'https://www.globalinfosofts.com/';
     const routeSlug = override?.slug?.trim() || route;
     const canonicalUrl = route === 'home' ? baseUrl : `${baseUrl}#/${routeSlug}`;
     setMeta('property', 'og:url', canonicalUrl);
+    setMeta('name', 'twitter:url', canonicalUrl);
     setCanonical(canonicalUrl);
   }, [route, seo, pageOverrides]);
 

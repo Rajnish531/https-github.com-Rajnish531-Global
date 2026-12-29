@@ -144,7 +144,8 @@ const SYSTEM_OPTIONS = [
 ];
 
 export const SupportPage: React.FC = () => {
-  const { navigate, settings, addTicket } = useApp();
+  const { navigate, settings, addTicket, pageOverrides } = useApp();
+  const override = pageOverrides.support;
 
   const [requester, setRequester] = useState('');
   const [company, setCompany] = useState('');
@@ -200,31 +201,33 @@ export const SupportPage: React.FC = () => {
             </nav>
 
             <h1 className="font-headline font-semibold text-3xl sm:text-display-md text-light-primary">
-              Online Technical Support That Keeps Your Team Moving
+              {override?.title || 'Online Technical Support That Keeps Your Team Moving'}
             </h1>
             <p className="text-base sm:text-body-lg text-light-on-surface-variant leading-relaxed max-w-2xl">
-              Responsive remote troubleshooting, biometric attendance assistance, routine updates,
-              and ongoing maintenance for every Global Infosoft website and business system.
+              {override?.subtitle ||
+                'Responsive remote troubleshooting, biometric attendance assistance, routine updates, and ongoing maintenance for every Global Infosoft website and business system.'}
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <button
                 type="button"
                 onClick={() =>
-                  document.getElementById('support-ticket-form')?.scrollIntoView({
-                    behavior: 'smooth',
-                  })
+                  override?.primaryBtnRoute
+                    ? navigate(override.primaryBtnRoute)
+                    : document.getElementById('support-ticket-form')?.scrollIntoView({
+                        behavior: 'smooth',
+                      })
                 }
                 className="inline-flex items-center gap-2 px-6 py-3 bg-light-primary text-white text-sm font-semibold rounded-[4px] hover:bg-light-primary-container transition-colors"
               >
                 <Headset className="w-4 h-4" />
-                Submit a Support Ticket
+                {override?.primaryBtnLabel || 'Submit a Support Ticket'}
               </button>
               <button
                 type="button"
-                onClick={() => navigate('payments')}
+                onClick={() => navigate(override?.secondaryBtnRoute || 'payments')}
                 className="px-6 py-3 border border-light-outline-variant text-light-primary text-sm font-semibold rounded-[4px] hover:bg-light-surface-container-low transition-colors"
               >
-                Pay Support Plan
+                {override?.secondaryBtnLabel || 'Pay Support Plan'}
               </button>
             </div>
           </div>
@@ -232,8 +235,8 @@ export const SupportPage: React.FC = () => {
           <div className="lg:col-span-5">
             <div className="aspect-[4/3] rounded-[8px] overflow-hidden border border-light-outline-variant/70 bg-light-surface-container-low">
               <SafeImage
-                src={IMAGES.onlineTechSupport}
-                alt="Global Infosoft engineer providing online technical support"
+                src={override?.heroImage || IMAGES.onlineTechSupport}
+                alt={override?.title || 'Global Infosoft engineer providing online technical support'}
                 loading="eager"
               />
             </div>

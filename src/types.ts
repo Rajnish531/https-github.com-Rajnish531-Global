@@ -9,6 +9,7 @@ export type PageRoute =
   | 'contact'
   | 'support'
   | 'payments'
+  | 'careers'
   | 'admin';
 
 export type ContactChannel = 'Email' | 'WhatsApp' | 'Video Call';
@@ -77,6 +78,9 @@ export interface PageVisibilityItem {
   published: boolean;
 }
 
+export type PaymentStatus = 'Paid' | 'Pending' | 'Failed' | 'Refunded';
+export type PaymentGatewayProvider = 'cashfree' | 'payu' | 'paypal' | 'manual';
+
 export interface PaymentRecord {
   id: string;
   purpose: 'product' | 'support' | 'invoice';
@@ -86,7 +90,30 @@ export interface PaymentRecord {
   billingName: string;
   billingEmail: string;
   amount: string;
+  status?: PaymentStatus;
+  reference?: string;
+  currency?: string;
+  gateway?: PaymentGatewayProvider;
   createdAt: string;
+}
+
+export interface PaymentGatewayConfig {
+  provider: PaymentGatewayProvider;
+  mode: 'test' | 'live';
+  currency: 'INR' | 'USD' | 'GBP' | 'CAD' | 'AED';
+  merchantName: string;
+  publicKeyId: string;
+  upiId: string;
+  bankName: string;
+  bankAccountNumber: string;
+  bankIfscSwift: string;
+  enabledMethods: {
+    card: boolean;
+    upi: boolean;
+    netbanking: boolean;
+    transfer: boolean;
+  };
+  autoInvoicePrefix: string;
 }
 
 export interface SiteSettings {
@@ -150,4 +177,38 @@ export interface HomeSectionConfig {
   id: HomeSectionId;
   label: string;
   visible: boolean;
+}
+
+export type ApplicationStatus = 'New' | 'Shortlisted' | 'Interview' | 'Hired' | 'Rejected';
+
+export interface JobOpening {
+  id: string;
+  title: string;
+  department: 'Engineering' | 'Product & Design' | 'Marketing & SEO' | 'Technical Support' | 'Sales & Growth';
+  location: string;
+  workMode: 'Remote' | 'Hybrid' | 'On-site';
+  employmentType: 'Full-Time' | 'Part-Time' | 'Contract' | 'Internship';
+  experience: string;
+  summary: string;
+  requirements: string[];
+  active: boolean;
+  postedAt: string;
+}
+
+export interface JobApplication {
+  id: string;
+  jobId: string;
+  jobTitle: string;
+  applicantName: string;
+  email: string;
+  phone: string;
+  location: string;
+  portfolioUrl?: string;
+  resumeName?: string;
+  resumeType?: string;
+  resumeSize?: number;
+  resumeDataUrl?: string;
+  coverNote: string;
+  status: ApplicationStatus;
+  submittedAt: string;
 }

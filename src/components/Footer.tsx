@@ -107,6 +107,15 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <a
+                  href="#/careers"
+                  onClick={go('careers')}
+                  className="hover:text-white transition-colors"
+                >
+                  Careers
+                </a>
+              </li>
+              <li>
+                <a
                   href="#/support"
                   onClick={go('support')}
                   className="hover:text-white transition-colors"

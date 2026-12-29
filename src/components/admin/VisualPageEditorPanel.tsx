@@ -75,6 +75,27 @@ const EDITABLE_PAGES: { id: PageRoute; label: string; defaultTitle: string; defa
     defaultSubtitle:
       'Reach out via Email, WhatsApp, or an Online Video Call — or send your requirement below and we will respond promptly.',
   },
+  {
+    id: 'support',
+    label: 'Online Support',
+    defaultTitle: 'Online Technical Support That Keeps Your Team Moving',
+    defaultSubtitle:
+      'Responsive remote troubleshooting, biometric attendance assistance, routine updates, and ongoing maintenance for every Global Infosoft website and business system.',
+  },
+  {
+    id: 'payments',
+    label: 'Payments',
+    defaultTitle: 'Software Licensing & Invoice Payments',
+    defaultSubtitle:
+      'Complete software license orders, technical support retainers, or project invoice payments using your preferred method.',
+  },
+  {
+    id: 'careers',
+    label: 'Careers',
+    defaultTitle: 'Build Practical Software That Powers Growing Businesses',
+    defaultSubtitle:
+      'Join our engineering, design, technical support, SEO, and growth teams delivering reliable web platforms, HRM & payroll suites, and custom business software worldwide.',
+  },
 ];
 
 const ROUTE_TARGETS: { id: PageRoute; label: string }[] = [
@@ -88,6 +109,7 @@ const ROUTE_TARGETS: { id: PageRoute; label: string }[] = [
   { id: 'contact', label: 'Contact' },
   { id: 'support', label: 'Online Support' },
   { id: 'payments', label: 'Payments' },
+  { id: 'careers', label: 'Careers' },
 ];
 
 export const VisualPageEditorPanel: React.FC = () => {
@@ -380,7 +402,10 @@ export const VisualPageEditorPanel: React.FC = () => {
           )}
 
           {/* Hero Image Picker */}
-          {(selectedPage === 'about' || selectedPage === 'services') && (
+          {(selectedPage === 'home' ||
+            selectedPage === 'about' ||
+            selectedPage === 'services' ||
+            selectedPage === 'careers') && (
             <div className="space-y-2">
               <label className="block text-xs font-semibold text-light-primary">Hero Image</label>
               <div className="flex flex-wrap items-center gap-3">

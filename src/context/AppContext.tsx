@@ -1,5 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { DEFAULT_HOME_SECTIONS, INITIAL_MEDIA_LIBRARY } from '../data/cmsDefaults';
+import {
+  DEFAULT_HOME_SECTIONS,
+  DEFAULT_PAYMENT_GATEWAY,
+  INITIAL_JOB_OPENINGS,
+  INITIAL_MEDIA_LIBRARY,
+} from '../data/cmsDefaults';
 import {
   DEFAULT_SEO,
   DEFAULT_SETTINGS,
@@ -10,15 +15,20 @@ import {
   INITIAL_TICKETS,
 } from '../data/siteData';
 import type {
+  ApplicationStatus,
   BlogArticle,
   EnquiryItem,
   HomeSectionConfig,
   HomeSectionId,
+  JobApplication,
+  JobOpening,
   MediaAsset,
   PageContentOverride,
   PageRoute,
   PageVisibilityItem,
+  PaymentGatewayConfig,
   PaymentRecord,
+  PaymentStatus,
   PortfolioItem,
   SeoSettings,
   SiteSettings,
@@ -40,6 +50,9 @@ interface PersistedState {
   pageOverrides: Partial<Record<PageRoute, PageContentOverride>>;
   homeSections: HomeSectionConfig[];
   mediaLibrary: MediaAsset[];
+  paymentGateway: PaymentGatewayConfig;
+  jobOpenings: JobOpening[];
+  jobApplications: JobApplication[];
 }
 
 function loadInitialState(): PersistedState {
@@ -54,7 +67,11 @@ function loadInitialState(): PersistedState {
         tickets: parsed.tickets ?? INITIAL_TICKETS,
         portfolio: parsed.portfolio ?? INITIAL_PORTFOLIO,
         articles: parsed.articles ?? INITIAL_BLOG_ARTICLES,
-        pages: parsed.pages ?? INITIAL_PAGES,
+        pages: parsed.pages
+          ? parsed.pages.some((p) => p.id === 'careers')
+            ? parsed.pages
+            : [...parsed.pages, INITIAL_PAGES.find((p) => p.id === 'careers')!]
+          : INITIAL_PAGES,
         payments: parsed.payments ?? [],
         subscribers: parsed.subscribers ?? [],
         pageOverrides: parsed.pageOverrides ?? {},
@@ -66,6 +83,27 @@ function loadInitialState(): PersistedState {
           parsed.mediaLibrary && parsed.mediaLibrary.length > 0
             ? parsed.mediaLibrary
             : INITIAL_MEDIA_LIBRARY,
+        paymentGateway: parsed.paymentGateway
+          ? {
+              ...DEFAULT_PAYMENT_GATEWAY,
+              ...parsed.paymentGateway,
+              provider:
+                (parsed.paymentGateway.provider as string) === 'stripe'
+                  ? 'payu'
+                  : (parsed.paymentGateway.provider as string) === 'razorpay'
+                    ? 'cashfree'
+                    : parsed.paymentGateway.provider,
+              enabledMethods: {
+                ...DEFAULT_PAYMENT_GATEWAY.enabledMethods,
+                ...parsed.paymentGateway.enabledMethods,
+              },
+            }
+          : DEFAULT_PAYMENT_GATEWAY,
+        jobOpenings:
+          parsed.jobOpenings && parsed.jobOpenings.length > 0
+            ? parsed.jobOpenings
+            : INITIAL_JOB_OPENINGS,
+        jobApplications: parsed.jobApplications ?? [],
       };
     }
   } catch {
@@ -84,6 +122,9 @@ function loadInitialState(): PersistedState {
     pageOverrides: {},
     homeSections: DEFAULT_HOME_SECTIONS,
     mediaLibrary: INITIAL_MEDIA_LIBRARY,
+    paymentGateway: DEFAULT_PAYMENT_GATEWAY,
+    jobOpenings: INITIAL_JOB_OPENINGS,
+    jobApplications: [],
   };
 }
 
@@ -98,6 +139,7 @@ const VALID_ROUTES: PageRoute[] = [
   'contact',
   'support',
   'payments',
+  'careers',
   'admin',
 ];
 
@@ -156,7 +198,10 @@ interface AppContextValue {
   // Payments & subscribers
   payments: PaymentRecord[];
   addPaymentRecord: (item: Omit<PaymentRecord, 'id' | 'createdAt'>) => PaymentRecord;
+  updatePaymentStatus: (id: string, status: PaymentStatus) => void;
   deletePaymentRecord: (id: string) => void;
+  paymentGateway: PaymentGatewayConfig;
+  updatePaymentGateway: (patch: Partial<PaymentGatewayConfig>) => void;
   subscribers: string[];
   addSubscriber: (email: string) => void;
   removeSubscriber: (email: string) => void;
@@ -174,6 +219,15 @@ interface AppContextValue {
   addMediaAsset: (asset: Omit<MediaAsset, 'id' | 'uploadedAt'>) => MediaAsset;
   updateMediaAsset: (id: string, patch: Partial<MediaAsset>) => void;
   deleteMediaAsset: (id: string) => void;
+  // Careers CRUD
+  jobOpenings: JobOpening[];
+  addJobOpening: (job: Omit<JobOpening, 'id' | 'postedAt'>) => void;
+  updateJobOpening: (id: string, patch: Partial<JobOpening>) => void;
+  deleteJobOpening: (id: string) => void;
+  jobApplications: JobApplication[];
+  addJobApplication: (app: Omit<JobApplication, 'id' | 'status' | 'submittedAt'>) => JobApplication;
+  updateApplicationStatus: (id: string, status: ApplicationStatus) => void;
+  deleteJobApplication: (id: string) => void;
   // Data reset
   resetDemoData: () => void;
 }
@@ -374,16 +428,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addPaymentRecord = useCallback(
     (item: Omit<PaymentRecord, 'id' | 'createdAt'>): PaymentRecord => {
       const refNum = 8410 + state.payments.length;
+      const prefix = (state.paymentGateway?.autoInvoicePrefix || 'TXN-2026').trim();
       const rec: PaymentRecord = {
         ...item,
-        id: `TXN-2026-${refNum}`,
+        id: `${prefix}-${refNum}`,
+        status: item.status || (item.method === 'transfer' ? 'Pending' : 'Paid'),
+        currency: item.currency || state.paymentGateway?.currency || 'INR',
+        gateway: item.gateway || state.paymentGateway?.provider || 'manual',
         createdAt: new Date().toISOString().slice(0, 10),
       };
       setState((prev) => ({ ...prev, payments: [rec, ...prev.payments] }));
       return rec;
     },
-    [state.payments.length]
+    [state.payments.length, state.paymentGateway?.autoInvoicePrefix, state.paymentGateway?.currency, state.paymentGateway?.provider]
   );
+
+  const updatePaymentStatus = useCallback((id: string, status: PaymentStatus) => {
+    setState((prev) => ({
+      ...prev,
+      payments: prev.payments.map((p) => (p.id === id ? { ...p, status } : p)),
+    }));
+  }, []);
+
+  const updatePaymentGateway = useCallback((patch: Partial<PaymentGatewayConfig>) => {
+    setState((prev) => ({
+      ...prev,
+      paymentGateway: {
+        ...prev.paymentGateway,
+        ...patch,
+        enabledMethods: patch.enabledMethods
+          ? { ...prev.paymentGateway.enabledMethods, ...patch.enabledMethods }
+          : prev.paymentGateway.enabledMethods,
+      },
+    }));
+  }, []);
 
   const deletePaymentRecord = useCallback((id: string) => {
     setState((prev) => ({
@@ -475,6 +553,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   }, []);
 
+  const addJobOpening = useCallback((job: Omit<JobOpening, 'id' | 'postedAt'>) => {
+    const newJob: JobOpening = {
+      ...job,
+      id: `job-${Date.now()}`,
+      postedAt: new Date().toISOString().slice(0, 10),
+    };
+    setState((prev) => ({ ...prev, jobOpenings: [newJob, ...prev.jobOpenings] }));
+  }, []);
+
+  const updateJobOpening = useCallback((id: string, patch: Partial<JobOpening>) => {
+    setState((prev) => ({
+      ...prev,
+      jobOpenings: prev.jobOpenings.map((j) => (j.id === id ? { ...j, ...patch } : j)),
+    }));
+  }, []);
+
+  const deleteJobOpening = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      jobOpenings: prev.jobOpenings.filter((j) => j.id !== id),
+    }));
+  }, []);
+
+  const addJobApplication = useCallback(
+    (app: Omit<JobApplication, 'id' | 'status' | 'submittedAt'>): JobApplication => {
+      const nextNum = 301 + state.jobApplications.length;
+      const newApp: JobApplication = {
+        ...app,
+        id: `APP-${nextNum}`,
+        status: 'New',
+        submittedAt: new Date().toISOString().slice(0, 10),
+      };
+      setState((prev) => ({ ...prev, jobApplications: [newApp, ...prev.jobApplications] }));
+      return newApp;
+    },
+    [state.jobApplications.length]
+  );
+
+  const updateApplicationStatus = useCallback((id: string, status: ApplicationStatus) => {
+    setState((prev) => ({
+      ...prev,
+      jobApplications: prev.jobApplications.map((a) => (a.id === id ? { ...a, status } : a)),
+    }));
+  }, []);
+
+  const deleteJobApplication = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      jobApplications: prev.jobApplications.filter((a) => a.id !== id),
+    }));
+  }, []);
+
   const resetDemoData = useCallback(() => {
     setState({
       settings: DEFAULT_SETTINGS,
@@ -489,6 +619,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       pageOverrides: {},
       homeSections: DEFAULT_HOME_SECTIONS,
       mediaLibrary: INITIAL_MEDIA_LIBRARY,
+      paymentGateway: DEFAULT_PAYMENT_GATEWAY,
+      jobOpenings: INITIAL_JOB_OPENINGS,
+      jobApplications: [],
     });
   }, []);
 
@@ -530,7 +663,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         togglePagePublished,
         payments: state.payments,
         addPaymentRecord,
+        updatePaymentStatus,
         deletePaymentRecord,
+        paymentGateway: state.paymentGateway,
+        updatePaymentGateway,
         subscribers: state.subscribers,
         addSubscriber,
         removeSubscriber,
@@ -545,6 +681,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addMediaAsset,
         updateMediaAsset,
         deleteMediaAsset,
+        jobOpenings: state.jobOpenings,
+        addJobOpening,
+        updateJobOpening,
+        deleteJobOpening,
+        jobApplications: state.jobApplications,
+        addJobApplication,
+        updateApplicationStatus,
+        deleteJobApplication,
         resetDemoData,
       }}
     >

@@ -1,5 +1,5 @@
 import { IMAGES } from './siteData';
-import type { HomeSectionConfig, MediaAsset } from '../types';
+import type { HomeSectionConfig, JobOpening, MediaAsset, PaymentGatewayConfig } from '../types';
 
 export const DEFAULT_HOME_SECTIONS: HomeSectionConfig[] = [
   { id: 'hero', label: 'Hero Banner & Global Map', visible: true },
@@ -73,6 +73,16 @@ export const INITIAL_MEDIA_LIBRARY: MediaAsset[] = [
     category: 'brand',
     mimeType: 'image/jpeg',
     uploadedAt: '2026-12-20',
+    isBuiltIn: true,
+  },
+  {
+    id: 'media-careers-hero',
+    name: 'Careers & Job Interview',
+    url: IMAGES.careersHero,
+    alt: 'Hiring manager interviewing a software developer candidate with resume',
+    category: 'hero',
+    mimeType: 'image/jpeg',
+    uploadedAt: '2026-12-29',
     isBuiltIn: true,
   },
   {
@@ -264,5 +274,117 @@ export const INITIAL_MEDIA_LIBRARY: MediaAsset[] = [
     mimeType: 'image/jpeg',
     uploadedAt: '2026-12-20',
     isBuiltIn: true,
+  },
+];
+
+export const DEFAULT_PAYMENT_GATEWAY: PaymentGatewayConfig = {
+  provider: 'cashfree',
+  mode: 'test',
+  currency: 'INR',
+  merchantName: 'Global Infosoft',
+  publicKeyId: '',
+  upiId: '',
+  bankName: '',
+  bankAccountNumber: '',
+  bankIfscSwift: '',
+  enabledMethods: {
+    card: true,
+    upi: true,
+    netbanking: true,
+    transfer: true,
+  },
+  autoInvoicePrefix: 'TXN-2026',
+};
+
+export const INITIAL_JOB_OPENINGS: JobOpening[] = [
+  {
+    id: 'job-fullstack',
+    title: 'Full-Stack React & Node.js Developer',
+    department: 'Engineering',
+    location: 'Remote (India / Global)',
+    workMode: 'Remote',
+    employmentType: 'Full-Time',
+    experience: '2–5 Years',
+    summary:
+      'Build scalable custom software, ERP/CRM portals, and HRM & payroll modules using React, TypeScript, Node.js, and PostgreSQL.',
+    requirements: [
+      'Strong TypeScript, React, and REST API experience',
+      'Hands-on SQL database design (PostgreSQL / Supabase)',
+      'Clean UI implementation and Git collaboration skills',
+    ],
+    active: true,
+    postedAt: '2026-12-20',
+  },
+  {
+    id: 'job-hrm-support',
+    title: 'Technical Support & Biometric Specialist',
+    department: 'Technical Support',
+    location: 'India / Remote',
+    workMode: 'Hybrid',
+    employmentType: 'Full-Time',
+    experience: '1–3 Years',
+    summary:
+      'Help business clients configure biometric attendance devices, troubleshoot HRM & payroll sync issues, and deliver smooth onboarding.',
+    requirements: [
+      'Comfort diagnosing Windows, web portals, and attendance device syncs',
+      'Clear communication over WhatsApp, email, and video call',
+      'Basic SQL or API troubleshooting familiarity is a plus',
+    ],
+    active: true,
+    postedAt: '2026-12-18',
+  },
+  {
+    id: 'job-uiux',
+    title: 'UI/UX Designer (Web & SaaS Dashboards)',
+    department: 'Product & Design',
+    location: 'Remote (Global)',
+    workMode: 'Remote',
+    employmentType: 'Full-Time',
+    experience: '2–4 Years',
+    summary:
+      'Design intuitive corporate websites, ecommerce flows, and clean SaaS admin interfaces across web and mobile screens.',
+    requirements: [
+      'Portfolio showcasing responsive web & dashboard UI work',
+      'Proficiency with Figma components and design systems',
+      'Understanding of Tailwind CSS or front-end constraints',
+    ],
+    active: true,
+    postedAt: '2026-12-15',
+  },
+  {
+    id: 'job-seo',
+    title: 'SEO & Digital Marketing Executive',
+    department: 'Marketing & SEO',
+    location: 'India / UAE / Remote',
+    workMode: 'Remote',
+    employmentType: 'Full-Time',
+    experience: '1–4 Years',
+    summary:
+      'Drive multi-country organic search growth, on-page SEO audits, and lead-generation campaigns for software and ecommerce clients.',
+    requirements: [
+      'Practical experience with technical SEO, Google Search Console & Analytics',
+      'Strong English writing for landing pages and blog strategy',
+      'Experience targeting India, US, UK, Canada, or UAE markets is a bonus',
+    ],
+    active: true,
+    postedAt: '2026-12-12',
+  },
+  {
+    id: 'job-sales',
+    title: 'Business Development Executive (IT Solutions)',
+    department: 'Sales & Growth',
+    location: 'India / UK / UAE',
+    workMode: 'Hybrid',
+    employmentType: 'Full-Time',
+    experience: '1–5 Years',
+    summary:
+      'Connect with growing businesses needing websites, HRM/payroll suites, ERP software, and remote IT support retainers.',
+    requirements: [
+      'Confident consultative communication with business owners',
+      'Experience managing leads via CRM and video call demos',
+      'Goal-oriented approach with strong follow-up discipline',
+    ],
+    active: true,
+    postedAt: '2026-12-10',
   },
 ];

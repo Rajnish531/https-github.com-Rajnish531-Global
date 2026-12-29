@@ -266,7 +266,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
               type="url"
               value={linkUrl}
               onChange={(e) => setLinkUrl(e.target.value)}
-              placeholder="https://globalinfosoft.com"
+              placeholder="https://www.globalinfosofts.com"
               className="w-full rounded-[4px] text-sm bg-white"
             />
             <div className="flex justify-end gap-2">

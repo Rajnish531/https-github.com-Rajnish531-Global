@@ -276,7 +276,17 @@ export const HomePage: React.FC = () => {
             </div>
 
             <div className="lg:col-span-6 relative animate-fade-up-delay">
-              <GlobalReachMap />
+              {homeOverride?.heroImage ? (
+                <div className="aspect-[4/3] rounded-[12px] overflow-hidden border border-light-outline-variant/70 shadow-lg bg-light-surface-container-low">
+                  <SafeImage
+                    src={homeOverride.heroImage}
+                    alt={homeOverride.title || 'Global Infosoft'}
+                    loading="eager"
+                  />
+                </div>
+              ) : (
+                <GlobalReachMap />
+              )}
             </div>
           </div>
         </div>

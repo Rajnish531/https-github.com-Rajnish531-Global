@@ -14,6 +14,7 @@ export const IMAGES = {
   heroWorkplace: '/assets/images/hero_workplace.jpg',
   aboutOfficeTeam: '/assets/images/about_office_team.jpg',
   aboutCollaboration: '/assets/images/about_collaboration.jpg',
+  careersHero: '/assets/images/careers_hiring_hero.jpg',
   solutionCustomDev: '/assets/images/solution_custom_dev.jpg',
   solutionAttendance: '/assets/images/solution_attendance.jpg',
   onlineTechSupport: '/assets/images/online_tech_support.jpg',
@@ -48,6 +49,7 @@ export const NAV_LINKS: { route: PageRoute; label: string }[] = [
   { route: 'industries', label: 'Industries' },
   { route: 'portfolio', label: 'Portfolio' },
   { route: 'blog', label: 'Blog' },
+  { route: 'careers', label: 'Careers' },
   { route: 'contact', label: 'Contact' },
 ];
 
@@ -864,6 +866,12 @@ export const INITIAL_PAGES: PageVisibilityItem[] = [
     primaryFunction: 'Enquiry form, WhatsApp, Video Call, Email & Map',
     published: true,
   },
+  {
+    id: 'careers',
+    title: 'Careers',
+    primaryFunction: 'Open positions, company benefits & job application form',
+    published: true,
+  },
 ];
 
 export const SELECTABLE_SERVICES = [
@@ -943,6 +951,11 @@ export const PAGE_SEO_MAP: Record<PageRoute, { title: string; description: strin
     title: 'Online Payment Gateway – Global Infosoft',
     description:
       'Pay securely for Global Infosoft software licenses, technical support plans, or project invoices with instant receipt reference confirmation.',
+  },
+  careers: {
+    title: 'Careers at Global Infosoft – Join Our Global Team',
+    description:
+      'Explore open roles in software engineering, UI/UX design, SEO, digital marketing, technical support, and business development at Global Infosoft.',
   },
   admin: {
     title: 'Admin Console – Global Infosoft',

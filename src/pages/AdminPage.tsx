@@ -27,6 +27,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Trash2,
+  UserPlus,
   X,
 } from 'lucide-react';
 import { AdminLogin } from '../components/AdminLogin';
@@ -35,6 +36,8 @@ import { MediaManagerPanel } from '../components/MediaManagerPanel';
 import { RichTextEditor } from '../components/RichTextEditor';
 import { SafeImage } from '../components/SafeImage';
 import { AiStudioPanel } from '../components/admin/AiStudioPanel';
+import { CareersAdminPanel } from '../components/admin/CareersAdminPanel';
+import { PaymentGatewayPanel } from '../components/admin/PaymentGatewayPanel';
 import { VisualPageEditorPanel } from '../components/admin/VisualPageEditorPanel';
 import { useApp } from '../context/AppContext';
 import { ALL_SERVICES, IMAGES, SOFTWARE_PRODUCTS } from '../data/siteData';
@@ -43,6 +46,7 @@ import type {
   ContactChannel,
   EnquiryItem,
   PageRoute,
+  PaymentStatus,
   PortfolioItem,
   SeoSettings,
   SiteSettings,
@@ -66,6 +70,7 @@ type AdminSection =
   | 'enquiries'
   | 'tickets'
   | 'content'
+  | 'careers'
   | 'payments'
   | 'seo'
   | 'settings';
@@ -85,6 +90,7 @@ const SIDEBAR_ITEMS: {
   { id: 'enquiries', label: 'Enquiries & Leads', icon: Mail },
   { id: 'tickets', label: 'Online Technical Support', icon: Headset },
   { id: 'content', label: 'Portfolio & Blog', icon: FileText },
+  { id: 'careers', label: 'Careers & Hiring', icon: UserPlus },
   { id: 'payments', label: 'Payments & Subscribers', icon: CreditCard },
   { id: 'seo', label: 'SEO Manager', icon: Globe2 },
   { id: 'settings', label: 'Contact & Settings', icon: Settings },
@@ -144,7 +150,10 @@ export const AdminPage: React.FC = () => {
     pages,
     togglePagePublished,
     payments,
+    addPaymentRecord,
+    updatePaymentStatus,
     deletePaymentRecord,
+    paymentGateway,
     subscribers,
     addSubscriber,
     removeSubscriber,
@@ -193,13 +202,24 @@ export const AdminPage: React.FC = () => {
 
   // Quick Add modal
   const [addModalOpen, setAddModalOpen] = useState(false);
-  const [addKind, setAddKind] = useState<'portfolio' | 'article' | 'ticket'>('portfolio');
+  const [addKind, setAddKind] = useState<'portfolio' | 'article' | 'ticket' | 'payment' | 'subscriber'>('portfolio');
   const [addTitle, setAddTitle] = useState('');
   const [addDesc, setAddDesc] = useState('');
   const [addTag, setAddTag] = useState('');
   const [addCategory, setAddCategory] = useState<'web' | 'custom' | 'apps'>('web');
   const [addTopic, setAddTopic] = useState<'hrm' | 'software' | 'digital' | 'support'>('software');
   const [addChannel, setAddChannel] = useState<ContactChannel>('Email');
+  // Quick Add payment & subscriber fields
+  const [addPayPurpose, setAddPayPurpose] = useState<'product' | 'support' | 'invoice'>('product');
+  const [addPayTier, setAddPayTier] = useState('Business Suite Plan');
+  const [addPayMethod, setAddPayMethod] = useState<'card' | 'upi' | 'netbanking' | 'transfer'>('upi');
+  const [addPayCustomer, setAddPayCustomer] = useState('');
+  const [addPayEmail, setAddPayEmail] = useState('');
+  const [addPayAmount, setAddPayAmount] = useState('');
+  const [addPayStatus, setAddPayStatus] = useState<PaymentStatus>('Paid');
+  const [addPayRef, setAddPayRef] = useState('');
+  const [addSubEmail, setAddSubEmail] = useState('');
+  const [addError, setAddError] = useState('');
 
   // Edit Portfolio modal
   const [editingPortfolio, setEditingPortfolio] = useState<PortfolioItem | null>(null);
@@ -392,6 +412,66 @@ export const AdminPage: React.FC = () => {
 
   const handleQuickAdd = (e: React.FormEvent) => {
     e.preventDefault();
+    setAddError('');
+
+    if (addKind === 'subscriber') {
+      const cleanEmail = addSubEmail.trim().toLowerCase();
+      if (!cleanEmail || !cleanEmail.includes('@')) {
+        setAddError('Please enter a valid subscriber email address.');
+        return;
+      }
+      if (subscribers.includes(cleanEmail)) {
+        setAddError('This email is already subscribed.');
+        return;
+      }
+      addSubscriber(cleanEmail);
+      setAddSubEmail('');
+      setAddModalOpen(false);
+      return;
+    }
+
+    if (addKind === 'payment') {
+      const itemLabel = addTitle.trim();
+      const billingName = addPayCustomer.trim();
+      const billingEmail = addPayEmail.trim().toLowerCase();
+      const amountVal = addPayAmount.trim();
+      if (!itemLabel || !billingName || !billingEmail || !billingEmail.includes('@') || !amountVal) {
+        setAddError('Please fill item, customer name, valid email, and amount.');
+        return;
+      }
+      const currencySymbol =
+        paymentGateway.currency === 'INR'
+          ? '₹'
+          : paymentGateway.currency === 'GBP'
+            ? '£'
+            : paymentGateway.currency === 'AED'
+              ? 'AED '
+              : '$';
+      const formattedAmount = /^[₹£$]|^AED\s/i.test(amountVal)
+        ? amountVal
+        : `${currencySymbol}${amountVal}`;
+      addPaymentRecord({
+        purpose: addPayPurpose,
+        item: itemLabel,
+        tier: addPayTier.trim() || 'Standard',
+        method: addPayMethod,
+        billingName,
+        billingEmail,
+        amount: formattedAmount,
+        status: addPayStatus,
+        reference: addPayRef.trim() || undefined,
+        currency: paymentGateway.currency,
+        gateway: paymentGateway.provider,
+      });
+      setAddTitle('');
+      setAddPayCustomer('');
+      setAddPayEmail('');
+      setAddPayAmount('');
+      setAddPayRef('');
+      setAddModalOpen(false);
+      return;
+    }
+
     if (!addTitle.trim()) return;
 
     if (addKind === 'portfolio') {
@@ -567,7 +647,8 @@ export const AdminPage: React.FC = () => {
     }
   };
 
-  const openQuickAdd = (kind: 'portfolio' | 'article' | 'ticket') => {
+  const openQuickAdd = (kind: 'portfolio' | 'article' | 'ticket' | 'payment' | 'subscriber') => {
+    setAddError('');
     setAddKind(kind);
     setAddModalOpen(true);
   };
@@ -611,7 +692,7 @@ export const AdminPage: React.FC = () => {
   const exportPaymentsCsv = () => {
     exportRowsToCsv(
       'global-infosoft-payments.csv',
-      ['Txn ID', 'Billing Name', 'Email', 'Purpose', 'Item', 'Tier', 'Method', 'Amount', 'Date'],
+      ['Txn ID', 'Billing Name', 'Email', 'Purpose', 'Item', 'Tier', 'Method', 'Gateway', 'Reference', 'Amount', 'Status', 'Date'],
       payments.map((p) => [
         p.id,
         p.billingName,
@@ -620,7 +701,10 @@ export const AdminPage: React.FC = () => {
         p.item,
         p.tier,
         p.method,
+        p.gateway || paymentGateway.provider,
+        p.reference || '',
         p.amount,
+        p.status || 'Paid',
         p.createdAt,
       ])
     );
@@ -770,11 +854,19 @@ export const AdminPage: React.FC = () => {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => openQuickAdd(section === 'tickets' ? 'ticket' : 'portfolio')}
+              onClick={() =>
+                openQuickAdd(
+                  section === 'tickets'
+                    ? 'ticket'
+                    : section === 'payments'
+                      ? 'payment'
+                      : 'portfolio'
+                )
+              }
               className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2.5 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container transition-colors"
             >
               <Plus className="w-4 h-4" />
-              <span>New Entry</span>
+              <span>{section === 'payments' ? 'New Payment' : 'New Entry'}</span>
             </button>
             <button
               type="button"
@@ -1733,6 +1825,8 @@ export const AdminPage: React.FC = () => {
             {/* PAYMENTS & SUBSCRIBERS */}
             {section === 'payments' && (
               <div className="space-y-6">
+                <PaymentGatewayPanel />
+
                 <div className="bg-white border border-light-outline-variant/70 rounded-[8px] overflow-hidden">
                   <div className="px-6 py-4 border-b border-light-outline-variant/50 flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -1740,18 +1834,28 @@ export const AdminPage: React.FC = () => {
                         Online Payments Ledger ({payments.length})
                       </h2>
                       <p className="text-[11px] text-light-on-surface-variant">
-                        Transactions recorded from the Payment Gateway checkout page.
+                        Transactions recorded from checkout or added manually in Admin.
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={exportPaymentsCsv}
-                      disabled={payments.length === 0}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] border border-light-outline-variant text-xs font-bold text-light-primary hover:bg-light-surface-container-low disabled:opacity-40"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Export CSV
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openQuickAdd('payment')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-light-primary text-white text-xs font-bold hover:bg-light-primary-container"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Add Payment Entry
+                      </button>
+                      <button
+                        type="button"
+                        onClick={exportPaymentsCsv}
+                        disabled={payments.length === 0}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] border border-light-outline-variant text-xs font-bold text-light-primary hover:bg-light-surface-container-low disabled:opacity-40"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        Export CSV
+                      </button>
+                    </div>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
@@ -1760,8 +1864,9 @@ export const AdminPage: React.FC = () => {
                           <th className="py-3 px-6 font-semibold">Txn ID</th>
                           <th className="py-3 px-6 font-semibold">Customer</th>
                           <th className="py-3 px-6 font-semibold">Item / Tier</th>
-                          <th className="py-3 px-6 font-semibold">Method</th>
+                          <th className="py-3 px-6 font-semibold">Method / Gateway</th>
                           <th className="py-3 px-6 font-semibold">Amount</th>
+                          <th className="py-3 px-6 font-semibold">Status</th>
                           <th className="py-3 px-6 font-semibold">Date</th>
                           <th className="py-3 px-6 font-semibold text-right">Action</th>
                         </tr>
@@ -1770,7 +1875,12 @@ export const AdminPage: React.FC = () => {
                         {payments.map((p) => (
                           <tr key={p.id}>
                             <td className="py-3.5 px-6 font-mono font-bold text-light-primary">
-                              {p.id}
+                              <div>{p.id}</div>
+                              {p.reference && (
+                                <div className="text-[10px] font-normal text-light-on-surface-variant">
+                                  Ref: {p.reference}
+                                </div>
+                              )}
                             </td>
                             <td className="py-3.5 px-6">
                               <div className="font-semibold text-light-primary">{p.billingName}</div>
@@ -1784,32 +1894,75 @@ export const AdminPage: React.FC = () => {
                                 {p.purpose} • {p.tier}
                               </div>
                             </td>
-                            <td className="py-3.5 px-6 uppercase">{p.method}</td>
+                            <td className="py-3.5 px-6">
+                              <div className="uppercase font-semibold">{p.method}</div>
+                              <div className="text-[10px] text-light-on-surface-variant uppercase">
+                                {p.gateway || paymentGateway.provider}
+                              </div>
+                            </td>
                             <td className="py-3.5 px-6 font-bold text-success tabular-nums">
                               {p.amount}
+                            </td>
+                            <td className="py-3.5 px-6">
+                              <select
+                                aria-label={`Status for ${p.id}`}
+                                value={p.status || 'Paid'}
+                                onChange={(e) =>
+                                  updatePaymentStatus(p.id, e.target.value as PaymentStatus)
+                                }
+                                className="rounded-[4px] text-[11px] font-semibold bg-white py-1 px-2 border border-light-outline-variant"
+                              >
+                                <option value="Paid">Paid</option>
+                                <option value="Pending">Pending</option>
+                                <option value="Failed">Failed</option>
+                                <option value="Refunded">Refunded</option>
+                              </select>
                             </td>
                             <td className="py-3.5 px-6 font-mono text-light-on-surface-variant tabular-nums">
                               {p.createdAt}
                             </td>
                             <td className="py-3.5 px-6 text-right">
-                              <button
-                                type="button"
-                                onClick={() => deletePaymentRecord(p.id)}
-                                aria-label={`Delete payment ${p.id}`}
-                                className="p-1.5 text-light-on-surface-variant hover:text-light-error"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              {confirmDeleteId === `pay:${p.id}` ? (
+                                <span className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      deletePaymentRecord(p.id);
+                                      setConfirmDeleteId(null);
+                                    }}
+                                    className="px-2 py-1 bg-light-error text-white text-[10px] font-bold rounded-[4px]"
+                                  >
+                                    Delete
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(null)}
+                                    className="text-[10px] font-semibold text-light-on-surface-variant"
+                                  >
+                                    Cancel
+                                  </button>
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(`pay:${p.id}`)}
+                                  aria-label={`Delete payment ${p.id}`}
+                                  className="p-1.5 text-light-on-surface-variant hover:text-light-error"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </td>
                           </tr>
                         ))}
                         {payments.length === 0 && (
                           <tr>
                             <td
-                              colSpan={7}
+                              colSpan={8}
                               className="py-8 text-center text-light-on-surface-variant"
                             >
-                              No online payments logged yet.
+                              No online payments logged yet. Click &ldquo;Add Payment Entry&rdquo; or
+                              submit a checkout on the Payments page.
                             </td>
                           </tr>
                         )}
@@ -1890,6 +2043,9 @@ export const AdminPage: React.FC = () => {
                 </div>
               </div>
             )}
+
+            {/* CAREERS & HIRING */}
+            {section === 'careers' && <CareersAdminPanel />}
 
             {/* SEO MANAGER */}
             {section === 'seo' && (
@@ -2070,7 +2226,7 @@ export const AdminPage: React.FC = () => {
                           className="w-4 h-4 object-contain"
                           draggable={false}
                         />
-                        <span>globalinfosoft.com</span>
+                        <span>www.globalinfosofts.com</span>
                       </div>
                       <div className="text-base font-semibold text-[#1a0dab] leading-snug line-clamp-2">
                         {formSeo.siteTitle || 'Global Infosoft'}
@@ -2413,24 +2569,29 @@ export const AdminPage: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleQuickAdd} className="p-6 space-y-4">
+            <form onSubmit={handleQuickAdd} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
               <div>
                 <label className="block text-xs font-semibold text-light-primary mb-1.5">
                   Entry Type
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
                   {(
                     [
                       { id: 'portfolio', label: 'Portfolio' },
-                      { id: 'article', label: 'Blog Post' },
+                      { id: 'article', label: 'Blog' },
                       { id: 'ticket', label: 'Ticket' },
+                      { id: 'payment', label: 'Payment' },
+                      { id: 'subscriber', label: 'Subscriber' },
                     ] as const
                   ).map((k) => (
                     <button
                       key={k.id}
                       type="button"
-                      onClick={() => setAddKind(k.id)}
-                      className={`px-3 py-2 text-xs font-bold rounded-[4px] border transition-colors ${
+                      onClick={() => {
+                        setAddKind(k.id);
+                        setAddError('');
+                      }}
+                      className={`px-2 py-2 text-[11px] font-bold rounded-[4px] border transition-colors ${
                         addKind === k.id
                           ? 'bg-light-primary text-white border-light-primary'
                           : 'bg-white text-light-on-surface-variant border-light-outline-variant'
@@ -2442,19 +2603,173 @@ export const AdminPage: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-light-primary mb-1.5">
-                  {addKind === 'ticket' ? 'System / Issue Title' : 'Title'}
-                </label>
-                <input
-                  required
-                  type="text"
-                  value={addTitle}
-                  onChange={(e) => setAddTitle(e.target.value)}
-                  placeholder="Enter title..."
-                  className="w-full rounded-[4px] text-sm bg-white"
-                />
-              </div>
+              {addError && (
+                <div className="rounded-[4px] bg-light-error-container/50 border border-light-error/30 px-3 py-2 text-xs font-semibold text-light-error">
+                  {addError}
+                </div>
+              )}
+
+              {addKind === 'subscriber' ? (
+                <div>
+                  <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                    Subscriber Email
+                  </label>
+                  <input
+                    required
+                    type="email"
+                    value={addSubEmail}
+                    onChange={(e) => setAddSubEmail(e.target.value)}
+                    placeholder="client@company.com"
+                    className="w-full rounded-[4px] text-sm bg-white"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                    {addKind === 'ticket'
+                      ? 'System / Issue Title'
+                      : addKind === 'payment'
+                        ? 'Product / Plan / Invoice'
+                        : 'Title'}
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={addTitle}
+                    onChange={(e) => setAddTitle(e.target.value)}
+                    placeholder={
+                      addKind === 'payment'
+                        ? 'e.g. HRM & Payroll Management Software'
+                        : 'Enter title...'
+                    }
+                    className="w-full rounded-[4px] text-sm bg-white"
+                  />
+                </div>
+              )}
+
+              {addKind === 'payment' && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                        Customer / Company
+                      </label>
+                      <input
+                        required
+                        type="text"
+                        value={addPayCustomer}
+                        onChange={(e) => setAddPayCustomer(e.target.value)}
+                        placeholder="Full name or company"
+                        className="w-full rounded-[4px] text-xs bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                        Billing Email
+                      </label>
+                      <input
+                        required
+                        type="email"
+                        value={addPayEmail}
+                        onChange={(e) => setAddPayEmail(e.target.value)}
+                        placeholder="billing@company.com"
+                        className="w-full rounded-[4px] text-xs bg-white"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                        Purpose
+                      </label>
+                      <select
+                        value={addPayPurpose}
+                        onChange={(e) =>
+                          setAddPayPurpose(e.target.value as 'product' | 'support' | 'invoice')
+                        }
+                        className="w-full rounded-[4px] text-xs bg-white"
+                      >
+                        <option value="product">Software License</option>
+                        <option value="support">Support Subscription</option>
+                        <option value="invoice">Project Invoice</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                        Plan / Tier
+                      </label>
+                      <input
+                        type="text"
+                        value={addPayTier}
+                        onChange={(e) => setAddPayTier(e.target.value)}
+                        placeholder="Business Suite Plan"
+                        className="w-full rounded-[4px] text-xs bg-white"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                        Amount ({paymentGateway.currency})
+                      </label>
+                      <input
+                        required
+                        type="text"
+                        value={addPayAmount}
+                        onChange={(e) => setAddPayAmount(e.target.value)}
+                        placeholder="15000"
+                        className="w-full rounded-[4px] text-xs font-mono bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                        Method
+                      </label>
+                      <select
+                        value={addPayMethod}
+                        onChange={(e) =>
+                          setAddPayMethod(
+                            e.target.value as 'card' | 'upi' | 'netbanking' | 'transfer'
+                          )
+                        }
+                        className="w-full rounded-[4px] text-xs bg-white"
+                      >
+                        <option value="upi">UPI / QR</option>
+                        <option value="card">Card</option>
+                        <option value="netbanking">Net Banking</option>
+                        <option value="transfer">Bank Transfer</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                        Status
+                      </label>
+                      <select
+                        value={addPayStatus}
+                        onChange={(e) => setAddPayStatus(e.target.value as PaymentStatus)}
+                        className="w-full rounded-[4px] text-xs bg-white"
+                      >
+                        <option value="Paid">Paid</option>
+                        <option value="Pending">Pending</option>
+                        <option value="Failed">Failed</option>
+                        <option value="Refunded">Refunded</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                      Gateway / UTR Reference (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={addPayRef}
+                      onChange={(e) => setAddPayRef(e.target.value)}
+                      placeholder="e.g. pay_Q1abc123 or UTR number"
+                      className="w-full rounded-[4px] text-xs font-mono bg-white"
+                    />
+                  </div>
+                </div>
+              )}
 
               {addKind === 'portfolio' && (
                 <div className="grid grid-cols-2 gap-3">
@@ -2538,18 +2853,20 @@ export const AdminPage: React.FC = () => {
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-semibold text-light-primary mb-1.5">
-                  Summary / Notes
-                </label>
-                <textarea
-                  rows={3}
-                  value={addDesc}
-                  onChange={(e) => setAddDesc(e.target.value)}
-                  placeholder="Optional description..."
-                  className="w-full rounded-[4px] text-sm bg-white resize-none"
-                />
-              </div>
+              {addKind !== 'payment' && addKind !== 'subscriber' && (
+                <div>
+                  <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                    Summary / Notes
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={addDesc}
+                    onChange={(e) => setAddDesc(e.target.value)}
+                    placeholder="Optional description..."
+                    className="w-full rounded-[4px] text-sm bg-white resize-none"
+                  />
+                </div>
+              )}
 
               <div className="flex justify-end gap-3 pt-2">
                 <button
@@ -2563,7 +2880,11 @@ export const AdminPage: React.FC = () => {
                   type="submit"
                   className="px-5 py-2 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container transition-colors"
                 >
-                  Save Entry
+                  {addKind === 'payment'
+                    ? 'Save Payment Entry'
+                    : addKind === 'subscriber'
+                      ? 'Add Subscriber'
+                      : 'Save Entry'}
                 </button>
               </div>
             </form>

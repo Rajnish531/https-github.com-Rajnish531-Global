@@ -12,6 +12,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { AboutPage } from './pages/AboutPage';
 import { AdminPage } from './pages/AdminPage';
 import { BlogPage } from './pages/BlogPage';
+import { CareersPage } from './pages/CareersPage';
 import { ContactPage } from './pages/ContactPage';
 import { HomePage } from './pages/HomePage';
 import { IndustriesPage } from './pages/IndustriesPage';
@@ -61,6 +62,9 @@ const AppRouter: React.FC = () => {
       break;
     case 'payments':
       activePage = <PaymentsPage />;
+      break;
+    case 'careers':
+      activePage = <CareersPage />;
       break;
     case 'home':
     default:
