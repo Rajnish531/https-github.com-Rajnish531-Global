@@ -264,7 +264,7 @@ export async function adminFetch<T>(
     }
     if (res.status === 405 && !contentType.includes('application/json')) {
       throw new ApiError(
-        'This host rejected POST /api/admin with HTTP 405 (static hosting only). Deploy with Cloudflare Pages Functions enabled (functions/ and public/_routes.json).',
+        'This host rejected POST /api/admin with HTTP 405 (static assets only). Deploy with src/worker.ts + wrangler.jsonc (run_worker_first: ["/api", "/api/*"]) or Cloudflare Pages Functions enabled.',
         405,
         'METHOD_NOT_ALLOWED_STATIC'
       );

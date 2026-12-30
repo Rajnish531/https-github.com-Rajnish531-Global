@@ -149,7 +149,7 @@ async function callGeminiJson(
   if (!apiKey) {
     return jsonError(
       503,
-      'AI writing is not configured yet. Add GEMINI_API_KEY in Cloudflare Pages > Settings > Environment variables.',
+      'AI writing is not configured yet. Add GEMINI_API_KEY in Cloudflare Workers & Pages > Settings > Variables and Secrets.',
       'AI_NOT_CONFIGURED'
     );
   }
@@ -194,7 +194,7 @@ async function routeApi(context: CfContext): Promise<Response> {
   if (pathname === '/api/health' && method === 'GET') {
     return jsonResponse({
       ok: true,
-      runtime: 'cloudflare-pages-functions',
+      runtime: 'cloudflare-edge',
       databaseConfigured: isSupabaseConfigured(env),
       aiReady: Boolean((env.GEMINI_API_KEY || '').trim()),
     });
@@ -215,7 +215,7 @@ async function routeApi(context: CfContext): Promise<Response> {
     if (!isSupabaseConfigured(env)) {
       return jsonError(
         503,
-        'Database credentials are not configured in Cloudflare Pages yet. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.',
+        'Database credentials are not configured in Cloudflare yet. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as Secrets.',
         'DATABASE_NOT_CONFIGURED'
       );
     }
@@ -550,7 +550,7 @@ async function routeApi(context: CfContext): Promise<Response> {
     if (!isSupabaseConfigured(env)) {
       return jsonError(
         503,
-        'Database credentials are not configured in Cloudflare Pages yet. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Cloudflare Pages > Settings > Environment variables, then redeploy.',
+        'Database credentials are not configured in Cloudflare yet. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as Secrets in Workers & Pages > Settings > Variables and Secrets, then redeploy.',
         'DATABASE_NOT_CONFIGURED'
       );
     }
@@ -558,7 +558,7 @@ async function routeApi(context: CfContext): Promise<Response> {
     return jsonResponse({
       ok: true,
       simpleAuth: true,
-      runtime: 'cloudflare-pages-functions',
+      runtime: 'cloudflare-edge',
       setupRequired: existing.length === 0,
       defaultTimezone: env.ADMIN_DEFAULT_TIMEZONE || 'Asia/Kolkata',
       geoIpProvider: 'cloudflare',

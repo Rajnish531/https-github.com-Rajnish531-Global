@@ -33,7 +33,7 @@ function getSupabaseConfig(env: CfEnv): { url: string; key: string } {
   const key = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   if (!url || !key) {
     throw new DatabaseConfigError(
-      'Database credentials are not configured in Cloudflare Pages. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Cloudflare Pages > Settings > Environment variables (as Secrets), then redeploy.',
+      'Database credentials are not configured in Cloudflare. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as Secrets in Workers & Pages > Settings > Variables and Secrets, then redeploy.',
       'DATABASE_NOT_CONFIGURED',
       503
     );

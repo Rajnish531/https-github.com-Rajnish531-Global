@@ -11,7 +11,7 @@ export async function onRequestGet(context: CfContext): Promise<Response> {
   return jsonResponse({
     ok: true,
     service: 'global-infosoft-admin-api',
-    runtime: 'cloudflare-pages-functions',
+    runtime: 'cloudflare-edge',
     databaseConfigured: isSupabaseConfigured(context.env),
     endpoints: {
       health: 'GET /api/health',

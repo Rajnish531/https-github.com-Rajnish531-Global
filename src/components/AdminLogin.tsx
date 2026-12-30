@@ -58,7 +58,7 @@ export const AdminLogin: React.FC = () => {
           (err.code === 'NON_JSON_RESPONSE' || err.code === 'METHOD_NOT_ALLOWED_STATIC')
         ) {
           setServerError(
-            'This host is serving static files only (Cloudflare Pages Functions did not handle /api/admin). Redeploy with functions/ and public/_routes.json included.'
+            'This host is serving static files only (no API handler ran at /api/admin). Deploy with src/worker.ts + wrangler.jsonc (run_worker_first: ["/api", "/api/*"]) or Cloudflare Pages Functions enabled.'
           );
         } else if (
           err instanceof ApiError &&
