@@ -65,6 +65,7 @@ import {
 import {
   DatabaseConfigError,
   SupabaseRequestError,
+  checkSupabaseConnection,
   isSupabaseConfigured,
   sbDelete,
   sbInsert,
@@ -196,12 +197,24 @@ async function routeApi(context: CfContext): Promise<Response> {
   // 1. Health & Payment Status
   // -------------------------------------------------------------------------
   if (pathname === '/api/health' && method === 'GET') {
-    return jsonResponse({
-      ok: true,
-      runtime: 'cloudflare-edge',
-      databaseConfigured: isSupabaseConfigured(env),
-      aiReady: Boolean((env.GEMINI_API_KEY || '').trim()),
-    });
+    const dbHealth = await checkSupabaseConnection(env);
+    return jsonResponse(
+      {
+        ok: dbHealth.connected,
+        runtime: 'cloudflare-edge',
+        databaseConfigured: dbHealth.connected,
+        databaseStatus: dbHealth.connected ? 'connected' : 'error',
+        keyMode: dbHealth.keyMode,
+        ...(dbHealth.connected
+          ? {}
+          : {
+              databaseErrorCode: dbHealth.code,
+              databaseError: dbHealth.message,
+            }),
+        aiReady: Boolean((env.GEMINI_API_KEY || '').trim()),
+      },
+      dbHealth.connected ? 200 : 503
+    );
   }
 
   if (pathname === '/api/payments/status' && method === 'GET') {

@@ -1,7 +1,8 @@
 /**
  * Lightweight HTTPS Supabase PostgREST client for Cloudflare Workers & Pages Functions.
- * Supports current Supabase secret keys (SUPABASE_SECRET_KEY, format: sb_secret_...)
- * with optional backward-compatible fallback to legacy SUPABASE_SERVICE_ROLE_KEY JWTs.
+ * Standardized on current Supabase secret keys (SUPABASE_SECRET_KEY, format: sb_secret_...).
+ * Optional fallback to legacy SUPABASE_SERVICE_ROLE_KEY JWTs ONLY when role=service_role
+ * (accidentally configured role=anon JWTs and sb_publishable_ keys are strictly rejected).
  */
 import type { CfEnv } from './env.ts';
 
@@ -34,12 +35,11 @@ export type SupabaseKeyMode = 'secret_key' | 'legacy_service_role' | 'none';
 const JWT_PATTERN = /^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 
 export function normalizeSupabaseUrl(rawUrl: string | undefined): string {
-  const cleaned = (rawUrl || '')
+  return (rawUrl || '')
     .trim()
     .replace(/\/+$/, '')
     .replace(/\/rest\/v1$/i, '')
     .replace(/\/+$/, '');
-  return cleaned;
 }
 
 export function isValidSupabaseBaseUrl(url: string): boolean {
@@ -65,19 +65,80 @@ export function isJwtApiKey(key: string): boolean {
   return !clean.startsWith('sb_secret_') && JWT_PATTERN.test(clean);
 }
 
-export function getSupabaseKeyMode(env: CfEnv): SupabaseKeyMode {
+/**
+ * Safely inspects ONLY the non-secret `role` claim of a JWT without logging the key.
+ * Returns null for non-JWT keys (e.g. sb_secret_...).
+ */
+export function decodeJwtRoleClaim(key: string): string | null {
+  const clean = key.trim();
+  if (!JWT_PATTERN.test(clean)) return null;
+  try {
+    const payloadB64 = clean.split('.')[1];
+    const normalized = payloadB64.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+    const decoded = JSON.parse(atob(padded)) as { role?: unknown };
+    return typeof decoded.role === 'string' ? decoded.role.trim().toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isPrivilegedSupabaseKey(key: string): boolean {
+  const clean = key.trim();
+  if (!clean) return false;
+  if (clean.startsWith('sb_publishable_')) return false;
+  if (clean.startsWith('sb_secret_')) return true;
+  if (JWT_PATTERN.test(clean)) {
+    return decodeJwtRoleClaim(clean) === 'service_role';
+  }
+  return true;
+}
+
+function resolveKeySelection(env: CfEnv): {
+  key: string;
+  mode: SupabaseKeyMode;
+  rejectedReason?: string;
+} {
   const secretKey = (env.SUPABASE_SECRET_KEY || '').trim();
-  if (secretKey) return 'secret_key';
+  if (secretKey) {
+    if (!isPrivilegedSupabaseKey(secretKey)) {
+      return {
+        key: '',
+        mode: 'none',
+        rejectedReason:
+          'SUPABASE_SECRET_KEY contains a publishable/anon key instead of a privileged sb_secret_... key.',
+      };
+    }
+    return { key: secretKey, mode: 'secret_key' };
+  }
+
   const legacyKey = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  if (legacyKey) return 'legacy_service_role';
-  return 'none';
+  if (legacyKey) {
+    if (!isPrivilegedSupabaseKey(legacyKey)) {
+      return {
+        key: '',
+        mode: 'none',
+        rejectedReason:
+          'SUPABASE_SERVICE_ROLE_KEY contains an anon/publishable key instead of a service_role key. Configure SUPABASE_SECRET_KEY (sb_secret_...) as a Worker Runtime Secret.',
+      };
+    }
+    return { key: legacyKey, mode: 'legacy_service_role' };
+  }
+
+  return { key: '', mode: 'none' };
+}
+
+export function getSupabaseKeyMode(env: CfEnv): SupabaseKeyMode {
+  return resolveKeySelection(env).mode;
 }
 
 function getSupabaseConfig(env: CfEnv): { url: string; key: string; useBearerAuth: boolean } {
   const url = normalizeSupabaseUrl(env.SUPABASE_URL);
-  const secretKey = (env.SUPABASE_SECRET_KEY || '').trim();
-  const legacyKey = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  const key = secretKey || legacyKey;
+  const { key, rejectedReason } = resolveKeySelection(env);
+
+  if (rejectedReason) {
+    throw new DatabaseConfigError(rejectedReason, 'INVALID_PRIVILEGED_KEY', 503);
+  }
 
   if (!url || !key) {
     throw new DatabaseConfigError(
@@ -106,7 +167,7 @@ function getSupabaseConfig(env: CfEnv): { url: string; key: string; useBearerAut
 
 export function isSupabaseConfigured(env: CfEnv): boolean {
   const url = normalizeSupabaseUrl(env.SUPABASE_URL);
-  const key = (env.SUPABASE_SECRET_KEY || '').trim() || (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const { key } = resolveKeySelection(env);
   return Boolean(isValidSupabaseBaseUrl(url) && key);
 }
 
@@ -117,6 +178,7 @@ async function sbFetch(
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
     body?: unknown;
     prefer?: string;
+    signal?: AbortSignal;
   }
 ): Promise<Response> {
   const { url, key, useBearerAuth } = getSupabaseConfig(env);
@@ -138,6 +200,7 @@ async function sbFetch(
     method: init.method,
     headers,
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+    signal: init.signal,
   });
 
   if (!res.ok) {
@@ -157,7 +220,7 @@ async function sbFetch(
     }
     if (res.status === 401 || res.status === 403) {
       throw new SupabaseRequestError(
-        'Supabase rejected the server API key. Verify SUPABASE_URL and SUPABASE_SECRET_KEY (or legacy SUPABASE_SERVICE_ROLE_KEY) in Cloudflare Worker Secrets.',
+        'Supabase rejected the server API key. Verify SUPABASE_URL and SUPABASE_SECRET_KEY (sb_secret_...) in Cloudflare Worker Runtime Secrets.',
         res.status,
         raw.slice(0, 200),
         parsed.code || 'SUPABASE_AUTH_FAILED'
@@ -222,4 +285,55 @@ export async function sbUpdate<T>(
 
 export async function sbDelete(env: CfEnv, table: string, filterQuery: string): Promise<void> {
   await sbFetch(env, `${table}?${filterQuery}`, { method: 'DELETE' });
+}
+
+export interface SupabaseHealthStatus {
+  connected: boolean;
+  keyMode: SupabaseKeyMode;
+  code?: string;
+  message?: string;
+}
+
+/**
+ * Performs a real, lightweight, read-only PostgREST query to verify Supabase
+ * connectivity, privileged API key acceptance, and schema presence.
+ * Never returns secret values, URLs, or personal data.
+ */
+export async function checkSupabaseConnection(env: CfEnv): Promise<SupabaseHealthStatus> {
+  const keyMode = getSupabaseKeyMode(env);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+
+  try {
+    await sbFetch(env, 'admin_users?select=id&limit=1', {
+      method: 'GET',
+      signal: controller.signal,
+    });
+    return { connected: true, keyMode };
+  } catch (err) {
+    if (err instanceof DatabaseConfigError) {
+      return {
+        connected: false,
+        keyMode,
+        code: err.code,
+        message: err.message,
+      };
+    }
+    if (err instanceof SupabaseRequestError) {
+      return {
+        connected: false,
+        keyMode,
+        code: err.code || 'SUPABASE_REQUEST_FAILED',
+        message: err.message,
+      };
+    }
+    return {
+      connected: false,
+      keyMode,
+      code: 'DATABASE_UNREACHABLE',
+      message: 'Unable to reach Supabase Data API.',
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
 }

@@ -31,16 +31,23 @@ test('isJwtApiKey distinguishes sb_secret_ keys from legacy JWT keys', () => {
   assert.equal(isJwtApiKey('eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.sig123'), true);
 });
 
+const SERVICE_ROLE_JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.sig123';
+const ANON_JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.sig123';
+
 test('getSupabaseKeyMode prefers SUPABASE_SECRET_KEY over legacy SUPABASE_SERVICE_ROLE_KEY', () => {
   assert.equal(getSupabaseKeyMode({}), 'none');
   assert.equal(
-    getSupabaseKeyMode({ SUPABASE_SERVICE_ROLE_KEY: 'eyJ.a.b' }),
+    getSupabaseKeyMode({ SUPABASE_SERVICE_ROLE_KEY: SERVICE_ROLE_JWT }),
     'legacy_service_role'
+  );
+  assert.equal(
+    getSupabaseKeyMode({ SUPABASE_SERVICE_ROLE_KEY: ANON_JWT }),
+    'none'
   );
   assert.equal(
     getSupabaseKeyMode({
       SUPABASE_SECRET_KEY: 'sb_secret_new',
-      SUPABASE_SERVICE_ROLE_KEY: 'eyJ.a.b',
+      SUPABASE_SERVICE_ROLE_KEY: ANON_JWT,
     }),
     'secret_key'
   );
@@ -218,4 +225,106 @@ test('simplified env helpers default cleanly when optional vars are missing', as
   assert.equal(isMasterKeyConfigured({}), false);
   assert.equal(isMasterKeyConfigured({ ADMIN_SECURITY_MASTER_KEY: 'short' }), false);
   assert.equal(isMasterKeyConfigured({ ADMIN_SECURITY_MASTER_KEY: '1234567890abcdef' }), true);
+});
+
+test('rejects role=anon JWT and sb_publishable_ keys as unconfigured for backend access', async () => {
+  const { decodeJwtRoleClaim, isPrivilegedSupabaseKey } = await import('./supabase.ts');
+  assert.equal(decodeJwtRoleClaim(ANON_JWT), 'anon');
+  assert.equal(decodeJwtRoleClaim(SERVICE_ROLE_JWT), 'service_role');
+  assert.equal(isPrivilegedSupabaseKey(ANON_JWT), false);
+  assert.equal(isPrivilegedSupabaseKey('sb_publishable_demo123'), false);
+  assert.equal(isPrivilegedSupabaseKey('sb_secret_demo123'), true);
+  assert.equal(isPrivilegedSupabaseKey(SERVICE_ROLE_JWT), true);
+
+  assert.equal(
+    isSupabaseConfigured({
+      SUPABASE_URL: 'https://xyzjncbzyzqcquhsmdni.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: ANON_JWT,
+    }),
+    false
+  );
+  assert.equal(
+    isSupabaseConfigured({
+      SUPABASE_URL: 'https://xyzjncbzyzqcquhsmdni.supabase.co',
+      SUPABASE_SECRET_KEY: 'sb_publishable_wrong',
+    }),
+    false
+  );
+  await assert.rejects(
+    () =>
+      sbSelect(
+        {
+          SUPABASE_URL: 'https://xyzjncbzyzqcquhsmdni.supabase.co',
+          SUPABASE_SERVICE_ROLE_KEY: ANON_JWT,
+        },
+        'admin_users'
+      ),
+    (err: unknown) => {
+      assert.ok(err instanceof DatabaseConfigError);
+      assert.equal(err.code, 'INVALID_PRIVILEGED_KEY');
+      assert.equal(err.status, 503);
+      return true;
+    }
+  );
+});
+
+test('checkSupabaseConnection executes a real read-only query and reports honest status', async () => {
+  const { checkSupabaseConnection } = await import('./supabase.ts');
+  const originalFetch = globalThis.fetch;
+
+  try {
+    // Missing env -> false without making network call
+    let called = false;
+    globalThis.fetch = (async () => {
+      called = true;
+      return new Response('[]', { status: 200 });
+    }) as typeof fetch;
+    const missing = await checkSupabaseConnection({});
+    assert.equal(missing.connected, false);
+    assert.equal(missing.code, 'DATABASE_NOT_CONFIGURED');
+    assert.equal(called, false);
+
+    // Valid sb_secret_ key + 200 -> true, apikey only (no Authorization Bearer)
+    const captured = { url: '', headers: new Headers() };
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      captured.url = String(input);
+      captured.headers = new Headers(init?.headers);
+      return new Response('[]', { status: 200 });
+    }) as typeof fetch;
+    const ok = await checkSupabaseConnection({
+      SUPABASE_URL: 'https://xyzjncbzyzqcquhsmdni.supabase.co',
+      SUPABASE_SECRET_KEY: 'sb_secret_health_check',
+    });
+    assert.deepEqual(ok, { connected: true, keyMode: 'secret_key' });
+    assert.equal(
+      captured.url,
+      'https://xyzjncbzyzqcquhsmdni.supabase.co/rest/v1/admin_users?select=id&limit=1'
+    );
+    assert.equal(captured.headers.get('apikey'), 'sb_secret_health_check');
+    assert.equal(captured.headers.get('authorization'), null);
+
+    // Invalid key (401 from Supabase) -> connected: false (does NOT lie based on env presence!)
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ message: 'Invalid API key' }), { status: 401 })) as typeof fetch;
+    const badKey = await checkSupabaseConnection({
+      SUPABASE_URL: 'https://xyzjncbzyzqcquhsmdni.supabase.co',
+      SUPABASE_SECRET_KEY: 'sb_secret_invalid',
+    });
+    assert.equal(badKey.connected, false);
+    assert.equal(badKey.code, 'SUPABASE_AUTH_FAILED');
+
+    // Missing schema table (PGRST205) -> connected: false with SCHEMA_MIGRATION_REQUIRED
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ code: 'PGRST205', message: 'table not found' }), {
+        status: 404,
+      })) as typeof fetch;
+    const noTable = await checkSupabaseConnection({
+      SUPABASE_URL: 'https://xyzjncbzyzqcquhsmdni.supabase.co',
+      SUPABASE_SECRET_KEY: 'sb_secret_valid_no_schema',
+    });
+    assert.equal(noTable.connected, false);
+    assert.equal(noTable.code, 'SCHEMA_MIGRATION_REQUIRED');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

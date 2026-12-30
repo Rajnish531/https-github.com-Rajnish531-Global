@@ -5,14 +5,23 @@
  * Returns a safe JSON API status response (no secrets, no sensitive data).
  */
 import { jsonResponse, type CfContext } from '../../_lib/env.ts';
-import { isSupabaseConfigured } from '../../_lib/supabase.ts';
+import { checkSupabaseConnection } from '../../_lib/supabase.ts';
 
 export async function onRequestGet(context: CfContext): Promise<Response> {
+  const dbHealth = await checkSupabaseConnection(context.env);
   return jsonResponse({
     ok: true,
     service: 'global-infosoft-admin-api',
     runtime: 'cloudflare-edge',
-    databaseConfigured: isSupabaseConfigured(context.env),
+    databaseConfigured: dbHealth.connected,
+    databaseStatus: dbHealth.connected ? 'connected' : 'error',
+    keyMode: dbHealth.keyMode,
+    ...(dbHealth.connected
+      ? {}
+      : {
+          databaseErrorCode: dbHealth.code,
+          databaseError: dbHealth.message,
+        }),
     endpoints: {
       health: 'GET /api/health',
       authStatus: 'GET /api/admin/auth/status',
