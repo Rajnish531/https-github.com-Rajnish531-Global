@@ -264,6 +264,13 @@ export async function adminFetch<T>(
   if (contentType.includes('text/csv')) {
     return (await res.text()) as unknown as T;
   }
+  if (!contentType.includes('application/json')) {
+    throw new ApiError(
+      'Backend admin API is unavailable on this host.',
+      res.status,
+      'NON_JSON_RESPONSE'
+    );
+  }
   return (await res.json()) as T;
 }
 

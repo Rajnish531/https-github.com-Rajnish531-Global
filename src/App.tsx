@@ -49,7 +49,7 @@ const AppRouter: React.FC = () => {
     );
   }
 
-  const pageMeta = pages.find((p) => p.id === route);
+  const pageMeta = Array.isArray(pages) ? pages.find((p) => p.id === route) : undefined;
   const isUnpublishedDraft = Boolean(!isAdminAuthenticated && pageMeta && pageMeta.published === false);
 
   let activePage: React.ReactNode;

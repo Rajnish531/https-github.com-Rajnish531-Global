@@ -286,23 +286,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCmsSyncError(null);
     try {
       const data = await cmsApi.getPublic();
+      if (!data || typeof data !== 'object' || !Array.isArray(data.pages)) {
+        throw new Error('Received an incomplete CMS response. Showing default baseline content.');
+      }
       setState((prev) => ({
         ...prev,
-        settings: data.settings,
-        seo: data.seo,
-        pageOverrides: data.pageOverrides || {},
-        homeSections: data.homeSections,
-        pages: data.pages,
-        portfolio: data.portfolio,
-        articles: data.articles,
-        mediaLibrary: data.mediaLibrary,
-        paymentGateway: data.paymentGateway,
-        jobOpenings: data.jobOpenings,
-        publicTestimonials: data.testimonials || [],
-        feedbackSettings: data.feedbackSettings || { allowAnonymous: true },
+        settings: data.settings && typeof data.settings === 'object' ? data.settings : prev.settings,
+        seo: data.seo && typeof data.seo === 'object' ? data.seo : prev.seo,
+        pageOverrides:
+          data.pageOverrides && typeof data.pageOverrides === 'object'
+            ? data.pageOverrides
+            : prev.pageOverrides,
+        homeSections: Array.isArray(data.homeSections) ? data.homeSections : prev.homeSections,
+        pages: Array.isArray(data.pages) ? data.pages : prev.pages,
+        portfolio: Array.isArray(data.portfolio) ? data.portfolio : prev.portfolio,
+        articles: Array.isArray(data.articles) ? data.articles : prev.articles,
+        mediaLibrary: Array.isArray(data.mediaLibrary) ? data.mediaLibrary : prev.mediaLibrary,
+        paymentGateway:
+          data.paymentGateway && typeof data.paymentGateway === 'object'
+            ? data.paymentGateway
+            : prev.paymentGateway,
+        jobOpenings: Array.isArray(data.jobOpenings) ? data.jobOpenings : prev.jobOpenings,
+        publicTestimonials: Array.isArray(data.testimonials) ? data.testimonials : prev.publicTestimonials,
+        feedbackSettings:
+          data.feedbackSettings && typeof data.feedbackSettings === 'object'
+            ? data.feedbackSettings
+            : prev.feedbackSettings,
       }));
-      setCmsVersions((prev) => ({ ...prev, ...data.versions }));
-      setCmsUpdatedAt(data.updatedAt);
+      if (data.versions && typeof data.versions === 'object') {
+        setCmsVersions((prev) => ({ ...prev, ...data.versions }));
+      }
+      if (data.updatedAt) {
+        setCmsUpdatedAt(data.updatedAt);
+      }
       setCmsLoaded(true);
     } catch (err) {
       setCmsSyncError(
@@ -320,28 +336,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCmsSyncError(null);
     try {
       const data = await cmsApi.getAdminState();
+      if (!data || typeof data !== 'object' || !Array.isArray(data.pages)) {
+        throw new Error('Received an incomplete admin CMS response.');
+      }
       setState((prev) => ({
         ...prev,
-        settings: data.settings,
-        seo: data.seo,
-        pageOverrides: data.pageOverrides || {},
-        homeSections: data.homeSections,
-        pages: data.pages,
-        portfolio: data.portfolio,
-        articles: data.articles,
-        mediaLibrary: data.mediaLibrary,
-        paymentGateway: data.paymentGateway,
-        payments: data.payments,
-        subscribers: data.subscribers,
-        enquiries: data.enquiries,
-        tickets: data.tickets,
-        jobOpenings: data.jobOpenings,
-        jobApplications: data.jobApplications,
-        testimonials: data.testimonials || [],
-        feedbackSettings: data.feedbackSettings || { allowAnonymous: true },
+        settings: data.settings && typeof data.settings === 'object' ? data.settings : prev.settings,
+        seo: data.seo && typeof data.seo === 'object' ? data.seo : prev.seo,
+        pageOverrides:
+          data.pageOverrides && typeof data.pageOverrides === 'object'
+            ? data.pageOverrides
+            : prev.pageOverrides,
+        homeSections: Array.isArray(data.homeSections) ? data.homeSections : prev.homeSections,
+        pages: Array.isArray(data.pages) ? data.pages : prev.pages,
+        portfolio: Array.isArray(data.portfolio) ? data.portfolio : prev.portfolio,
+        articles: Array.isArray(data.articles) ? data.articles : prev.articles,
+        mediaLibrary: Array.isArray(data.mediaLibrary) ? data.mediaLibrary : prev.mediaLibrary,
+        paymentGateway:
+          data.paymentGateway && typeof data.paymentGateway === 'object'
+            ? data.paymentGateway
+            : prev.paymentGateway,
+        payments: Array.isArray(data.payments) ? data.payments : prev.payments,
+        subscribers: Array.isArray(data.subscribers) ? data.subscribers : prev.subscribers,
+        enquiries: Array.isArray(data.enquiries) ? data.enquiries : prev.enquiries,
+        tickets: Array.isArray(data.tickets) ? data.tickets : prev.tickets,
+        jobOpenings: Array.isArray(data.jobOpenings) ? data.jobOpenings : prev.jobOpenings,
+        jobApplications: Array.isArray(data.jobApplications) ? data.jobApplications : prev.jobApplications,
+        testimonials: Array.isArray(data.testimonials) ? data.testimonials : prev.testimonials,
+        feedbackSettings:
+          data.feedbackSettings && typeof data.feedbackSettings === 'object'
+            ? data.feedbackSettings
+            : prev.feedbackSettings,
       }));
-      setCmsVersions(data.versions || {});
-      setCmsUpdatedAt(data.updatedAt);
+      setCmsVersions(data.versions && typeof data.versions === 'object' ? data.versions : {});
+      if (data.updatedAt) {
+        setCmsUpdatedAt(data.updatedAt);
+      }
       setCmsLoaded(true);
     } catch (err) {
       setCmsSyncError(

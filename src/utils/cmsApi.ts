@@ -228,6 +228,14 @@ async function cmsFetch<T>(
     );
   }
 
+  if (!contentType.includes('application/json')) {
+    throw new CmsApiError(
+      'Unable to reach the CMS API at this host (received a non-JSON response).',
+      res.status,
+      'NON_JSON_RESPONSE'
+    );
+  }
+
   return data as T;
 }
 
