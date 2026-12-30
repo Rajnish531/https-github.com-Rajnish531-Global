@@ -11,12 +11,12 @@
   },
   "routes": [
     {
-      "pattern": "globalinfosofts.com",
-      "custom_domain": true
+      "pattern": "globalinfosofts.com/*",
+      "zone_name": "globalinfosofts.com"
     },
     {
-      "pattern": "www.globalinfosofts.com",
-      "custom_domain": true
+      "pattern": "*.globalinfosofts.com/*",
+      "zone_name": "globalinfosofts.com"
     }
   ]
 }
