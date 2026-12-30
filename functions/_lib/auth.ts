@@ -10,6 +10,8 @@ import {
   buildSessionCookie,
   extractSessionToken,
   getClientIp,
+  getDefaultTimezone,
+  isGeoIpConfigured,
   jsonError,
   jsonResponse,
   type CfEnv,
@@ -164,6 +166,7 @@ export interface DbAdminUser {
   password_salt: string;
   password_algo: string;
   password_changed_at: string;
+  must_change_password?: boolean;
   email_verified_at: string | null;
   mfa_enabled: boolean;
   mfa_enrolled_at: string | null;
@@ -234,6 +237,7 @@ export function sanitizeUser(user: DbAdminUser) {
     effectivePermissions: getEffectivePermissions(user),
     status: user.status,
     passwordChangedAt: user.password_changed_at,
+    mustChangePassword: Boolean(user.must_change_password),
     emailVerifiedAt: user.email_verified_at,
     mfaEnabled: false,
     mfaEnrolledAt: null,
@@ -317,7 +321,19 @@ export function parseUserAgent(uaHeader: string | null) {
   return { browserName, browserVersion, os, deviceType, sanitizedUa: ua };
 }
 
-export function geoFromRequest(request: Request) {
+export function geoFromRequest(request: Request, env?: CfEnv) {
+  if (!env || !isGeoIpConfigured(env)) {
+    return {
+      status: 'disabled' as const,
+      approximate: true as const,
+      label: 'GeoIP disabled (GEOIP_API_KEY not configured)',
+      country: null,
+      region: null,
+      city: null,
+      isp: null,
+      provider: 'disabled',
+    };
+  }
   const cf = (request as Request & { cf?: { country?: string; region?: string; city?: string; asOrganization?: string } }).cf;
   const country = cf?.country || request.headers.get('cf-ipcountry') || null;
   const region = cf?.region || null;
@@ -349,9 +365,9 @@ export async function logLoginEvent(
   }
 ): Promise<void> {
   try {
-    const ip = getClientIp(request);
+    const ip = getClientIp(request, env);
     const ua = parseUserAgent(request.headers.get('user-agent'));
-    const geo = geoFromRequest(request);
+    const geo = geoFromRequest(request, env);
     await sbInsert(env, 'admin_login_activity', {
       id: generateId('LOG'),
       timestamp_utc: new Date().toISOString(),
@@ -392,9 +408,9 @@ export async function appendAuditLog(
   }
 ): Promise<void> {
   try {
-    const ip = getClientIp(request);
+    const ip = getClientIp(request, env);
     const ua = parseUserAgent(request.headers.get('user-agent'));
-    const geo = geoFromRequest(request);
+    const geo = geoFromRequest(request, env);
     const lastRows = await sbSelect<{ sequence: number; entry_hash: string }>(
       env,
       'admin_audit_logs',
@@ -448,8 +464,8 @@ export async function createAdminSession(
   const nowIso = new Date().toISOString();
   const expiresAt = new Date(Date.now() + SESSION_TTL_HOURS * 3600 * 1000).toISOString();
   const ua = parseUserAgent(request.headers.get('user-agent'));
-  const geo = geoFromRequest(request);
-  const ip = getClientIp(request);
+  const geo = geoFromRequest(request, env);
+  const ip = getClientIp(request, env);
 
   const session = await sbInsert<DbAdminSession>(env, 'admin_sessions', {
     session_ref: generateId('SES'),
@@ -667,7 +683,7 @@ export async function performDirectLogin(
   }
 
   const nowIso = new Date().toISOString();
-  const ip = getClientIp(request);
+  const ip = getClientIp(request, env);
   const updatedUsers = await sbUpdate<DbAdminUser>(
     env,
     'admin_users',
@@ -697,7 +713,7 @@ export async function performDirectLogin(
       token,
       session: sanitizeSession(session, session.session_ref),
       user: sanitizeUser(freshUser),
-      displayTimezone: env.ADMIN_DEFAULT_TIMEZONE || 'Asia/Kolkata',
+      displayTimezone: getDefaultTimezone(env),
     },
     200,
     { 'Set-Cookie': cookie }

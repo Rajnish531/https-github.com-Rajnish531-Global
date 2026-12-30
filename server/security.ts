@@ -847,6 +847,21 @@ export async function resolveApproximateGeoLocation(
 
   const encodedIp = encodeURIComponent(ip);
   const apiKey = (process.env.GEOIP_API_KEY || '').trim();
+  if (!apiKey) {
+    return {
+      status: 'disabled',
+      approximate: true,
+      label: 'GeoIP disabled (GEOIP_API_KEY not configured)',
+      country: null,
+      region: null,
+      city: null,
+      timezone: null,
+      isp: null,
+      isProxyOrVpn: null,
+      provider: 'disabled',
+      lookupAt: nowIso,
+    };
+  }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 2500);
 

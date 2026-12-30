@@ -1,6 +1,7 @@
 /**
- * Lightweight HTTPS Supabase PostgREST client for Cloudflare Pages Functions.
- * Uses server-side SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY secrets exclusively.
+ * Lightweight HTTPS Supabase PostgREST client for Cloudflare Workers & Pages Functions.
+ * Supports current Supabase secret keys (SUPABASE_SECRET_KEY, format: sb_secret_...)
+ * with optional backward-compatible fallback to legacy SUPABASE_SERVICE_ROLE_KEY JWTs.
  */
 import type { CfEnv } from './env.ts';
 
@@ -28,21 +29,85 @@ export class SupabaseRequestError extends Error {
   }
 }
 
-function getSupabaseConfig(env: CfEnv): { url: string; key: string } {
-  const url = (env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
-  const key = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+export type SupabaseKeyMode = 'secret_key' | 'legacy_service_role' | 'none';
+
+const JWT_PATTERN = /^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+
+export function normalizeSupabaseUrl(rawUrl: string | undefined): string {
+  const cleaned = (rawUrl || '')
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/rest\/v1$/i, '')
+    .replace(/\/+$/, '');
+  return cleaned;
+}
+
+export function isValidSupabaseBaseUrl(url: string): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'https:') return true;
+    // Allow loopback HTTP strictly for automated local unit testing
+    if (
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost')
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function isJwtApiKey(key: string): boolean {
+  const clean = key.trim();
+  return !clean.startsWith('sb_secret_') && JWT_PATTERN.test(clean);
+}
+
+export function getSupabaseKeyMode(env: CfEnv): SupabaseKeyMode {
+  const secretKey = (env.SUPABASE_SECRET_KEY || '').trim();
+  if (secretKey) return 'secret_key';
+  const legacyKey = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (legacyKey) return 'legacy_service_role';
+  return 'none';
+}
+
+function getSupabaseConfig(env: CfEnv): { url: string; key: string; useBearerAuth: boolean } {
+  const url = normalizeSupabaseUrl(env.SUPABASE_URL);
+  const secretKey = (env.SUPABASE_SECRET_KEY || '').trim();
+  const legacyKey = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const key = secretKey || legacyKey;
+
   if (!url || !key) {
     throw new DatabaseConfigError(
-      'Database credentials are not configured in Cloudflare. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as Secrets in Workers & Pages > Settings > Variables and Secrets, then redeploy.',
+      'Database credentials are not configured in Cloudflare. Set SUPABASE_URL and SUPABASE_SECRET_KEY (sb_secret_...) as Secrets in Workers & Pages > Settings > Variables and Secrets, then redeploy.',
       'DATABASE_NOT_CONFIGURED',
       503
     );
   }
-  return { url, key };
+
+  if (!isValidSupabaseBaseUrl(url)) {
+    throw new DatabaseConfigError(
+      'SUPABASE_URL must be a valid HTTPS Supabase project URL (without /rest/v1/).',
+      'INVALID_DATABASE_URL',
+      503
+    );
+  }
+
+  // Opaque sb_secret_... keys authenticate via the apikey header only.
+  // Legacy service_role JWTs (eyJ...) also require Authorization: Bearer.
+  return {
+    url,
+    key,
+    useBearerAuth: isJwtApiKey(key),
+  };
 }
 
 export function isSupabaseConfigured(env: CfEnv): boolean {
-  return Boolean((env.SUPABASE_URL || '').trim() && (env.SUPABASE_SERVICE_ROLE_KEY || '').trim());
+  const url = normalizeSupabaseUrl(env.SUPABASE_URL);
+  const key = (env.SUPABASE_SECRET_KEY || '').trim() || (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  return Boolean(isValidSupabaseBaseUrl(url) && key);
 }
 
 async function sbFetch(
@@ -54,12 +119,14 @@ async function sbFetch(
     prefer?: string;
   }
 ): Promise<Response> {
-  const { url, key } = getSupabaseConfig(env);
+  const { url, key, useBearerAuth } = getSupabaseConfig(env);
   const headers = new Headers({
     apikey: key,
-    Authorization: `Bearer ${key}`,
     Accept: 'application/json',
   });
+  if (useBearerAuth) {
+    headers.set('Authorization', `Bearer ${key}`);
+  }
   if (init.body !== undefined) {
     headers.set('Content-Type', 'application/json');
   }
@@ -83,9 +150,17 @@ async function sbFetch(
     }
     if (parsed.code === '42P01' || parsed.code === 'PGRST205' || parsed.code === '42703') {
       throw new DatabaseConfigError(
-        'Database schema needs the latest migration. Run supabase/cloudflare_pages_migration.sql in Supabase Dashboard > SQL Editor.',
+        'Database schema needs the latest setup migration. Run supabase/production_setup.sql in Supabase Dashboard > SQL Editor.',
         'SCHEMA_MIGRATION_REQUIRED',
         503
+      );
+    }
+    if (res.status === 401 || res.status === 403) {
+      throw new SupabaseRequestError(
+        'Supabase rejected the server API key. Verify SUPABASE_URL and SUPABASE_SECRET_KEY (or legacy SUPABASE_SERVICE_ROLE_KEY) in Cloudflare Worker Secrets.',
+        res.status,
+        raw.slice(0, 200),
+        parsed.code || 'SUPABASE_AUTH_FAILED'
       );
     }
     throw new SupabaseRequestError(

@@ -2,7 +2,7 @@
  * Global Infosoft — Complete Native Cloudflare Pages Functions API Router.
  *
  * Handles ALL /api/* endpoints directly inside Cloudflare Pages backed by Supabase
- * (HTTPS PostgREST + server-side SUPABASE_SERVICE_ROLE_KEY secret) — zero separate
+ * (HTTPS PostgREST + server-side SUPABASE_SECRET_KEY / legacy SUPABASE_SERVICE_ROLE_KEY secret) — zero separate
  * Express or Node.js hosting server required.
  *
  * Note: POST /api/admin/auth/login is handled directly by functions/api/admin/auth/login.ts
@@ -47,6 +47,10 @@ import {
   buildSessionCookie,
   cleanStr,
   getClientIp,
+  getDefaultTimezone,
+  getTrustedProxyMode,
+  isGeoIpConfigured,
+  isMasterKeyConfigured,
   isValidEmail,
   isValidUsername,
   jsonError,
@@ -215,7 +219,7 @@ async function routeApi(context: CfContext): Promise<Response> {
     if (!isSupabaseConfigured(env)) {
       return jsonError(
         503,
-        'Database credentials are not configured in Cloudflare yet. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as Secrets.',
+        'Database credentials are not configured in Cloudflare yet. Set SUPABASE_URL and SUPABASE_SECRET_KEY (sb_secret_...) as Secrets.',
         'DATABASE_NOT_CONFIGURED'
       );
     }
@@ -550,7 +554,7 @@ async function routeApi(context: CfContext): Promise<Response> {
     if (!isSupabaseConfigured(env)) {
       return jsonError(
         503,
-        'Database credentials are not configured in Cloudflare yet. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as Secrets in Workers & Pages > Settings > Variables and Secrets, then redeploy.',
+        'Database credentials are not configured in Cloudflare yet. Set SUPABASE_URL and SUPABASE_SECRET_KEY (sb_secret_...) as Secrets in Workers & Pages > Settings > Variables and Secrets, then redeploy.',
         'DATABASE_NOT_CONFIGURED'
       );
     }
@@ -560,12 +564,12 @@ async function routeApi(context: CfContext): Promise<Response> {
       simpleAuth: true,
       runtime: 'cloudflare-edge',
       setupRequired: existing.length === 0,
-      defaultTimezone: env.ADMIN_DEFAULT_TIMEZONE || 'Asia/Kolkata',
-      geoIpProvider: 'cloudflare',
-      geoIpKeyConfigured: true,
-      trustedProxyMode: 'cloudflare',
-      masterKeyConfigured: true,
-      clientIp: getClientIp(request),
+      defaultTimezone: getDefaultTimezone(env),
+      geoIpProvider: isGeoIpConfigured(env) ? 'cloudflare' : 'disabled',
+      geoIpKeyConfigured: isGeoIpConfigured(env),
+      trustedProxyMode: getTrustedProxyMode(env),
+      masterKeyConfigured: isMasterKeyConfigured(env),
+      clientIp: getClientIp(request, env),
     });
   }
 
@@ -635,7 +639,7 @@ async function routeApi(context: CfContext): Promise<Response> {
         token,
         session: sanitizeSession(session, session.session_ref),
         user: sanitizeUser(newUser),
-        displayTimezone: env.ADMIN_DEFAULT_TIMEZONE || 'Asia/Kolkata',
+        displayTimezone: getDefaultTimezone(env),
       },
       201,
       { 'Set-Cookie': buildSessionCookie(request, token, session.expires_at) }
@@ -713,7 +717,7 @@ async function routeApi(context: CfContext): Promise<Response> {
       ok: true,
       user: sanitizeUser(user),
       session: sanitizeSession(session, session.session_ref),
-      displayTimezone: env.ADMIN_DEFAULT_TIMEZONE || 'Asia/Kolkata',
+      displayTimezone: getDefaultTimezone(env),
     });
   }
 
@@ -819,6 +823,7 @@ async function routeApi(context: CfContext): Promise<Response> {
       password_salt: salt,
       password_algo: algo,
       password_changed_at: nowIso,
+      ...(user.must_change_password ? { must_change_password: false } : {}),
       failed_login_attempts: 0,
       locked_until: null,
       updated_at: nowIso,

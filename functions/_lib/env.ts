@@ -4,7 +4,11 @@
 
 export interface CfEnv {
   SUPABASE_URL?: string;
+  SUPABASE_SECRET_KEY?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
+  ADMIN_SECURITY_MASTER_KEY?: string;
+  TRUSTED_PROXY_IPS?: string;
+  GEOIP_API_KEY?: string;
   GEMINI_API_KEY?: string;
   CASHFREE_APP_ID?: string;
   CASHFREE_SECRET_KEY?: string;
@@ -13,6 +17,24 @@ export interface CfEnv {
   PAYPAL_CLIENT_ID?: string;
   PAYPAL_CLIENT_SECRET?: string;
   ADMIN_DEFAULT_TIMEZONE?: string;
+}
+
+export function isMasterKeyConfigured(env: CfEnv): boolean {
+  return (env.ADMIN_SECURITY_MASTER_KEY || '').trim().length >= 16;
+}
+
+export function isGeoIpConfigured(env: CfEnv): boolean {
+  return Boolean((env.GEOIP_API_KEY || '').trim());
+}
+
+export function getTrustedProxyMode(env: CfEnv): string {
+  const val = (env.TRUSTED_PROXY_IPS || '').trim();
+  if (!val || val.toLowerCase() === 'cloudflare') return 'cloudflare';
+  return `trusted-proxy (${val.slice(0, 32)})`;
+}
+
+export function getDefaultTimezone(env: CfEnv): string {
+  return (env.ADMIN_DEFAULT_TIMEZONE || '').trim() || 'Asia/Kolkata';
 }
 
 export interface CfContext {
@@ -136,11 +158,16 @@ export function extractSessionToken(request: Request): string | null {
   return cookies[SESSION_COOKIE_NAME] || null;
 }
 
-export function getClientIp(request: Request): string {
+export function getClientIp(request: Request, env?: CfEnv): string {
+  // On Cloudflare Workers, CF-Connecting-IP is set reliably by Cloudflare's edge.
+  // TRUSTED_PROXY_IPS is optional and defaults to empty (use CF-Connecting-IP).
   const cfIp = request.headers.get('cf-connecting-ip');
   if (cfIp && cfIp.trim()) return cfIp.trim().slice(0, 45);
-  const xff = request.headers.get('x-forwarded-for');
-  if (xff && xff.trim()) return xff.split(',')[0].trim().slice(0, 45);
+  const proxyCfg = (env?.TRUSTED_PROXY_IPS || '').trim();
+  if (proxyCfg && proxyCfg !== 'false' && proxyCfg !== '0') {
+    const xff = request.headers.get('x-forwarded-for');
+    if (xff && xff.trim()) return xff.split(',')[0].trim().slice(0, 45);
+  }
   return '127.0.0.1';
 }
 

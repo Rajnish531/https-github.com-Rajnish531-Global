@@ -1,14 +1,20 @@
 /**
  * One-time secure CLI provisioning for the Master Super Admin account in Supabase
- * (compatible with Cloudflare Pages Functions Web Crypto PBKDF2-SHA256 verification).
+ * (compatible with Cloudflare Workers & Pages Web Crypto PBKDF2-SHA256 verification).
+ *
+ * Supports current Supabase secret keys (SUPABASE_SECRET_KEY, format: sb_secret_...)
+ * and optional legacy SUPABASE_SERVICE_ROLE_KEY JWTs.
  *
  * Usage:
- *   SUPABASE_URL="https://khmyqdtmepkrtojhouhg.supabase.co" \
- *   SUPABASE_SERVICE_ROLE_KEY="YOUR_SERVICE_ROLE_KEY" \
+ *   SUPABASE_URL="https://xyzjncbzyzqcquhsmdni.supabase.co" \
+ *   SUPABASE_SECRET_KEY="sb_secret_YOUR_KEY" \
  *   npx tsx scripts/provision-supabase-master.ts
  *
  * To rotate an existing Master Super Admin account:
  *   ... npx tsx scripts/provision-supabase-master.ts --reset-master
+ *
+ * Optional flags:
+ *   --require-password-change  Sets must_change_password=true (requires supabase/production_setup.sql)
  *
  * Optional overrides:
  *   MASTER_ADMIN_USER_ID   Custom initial User ID (3–40 chars: a-z, 0-9, ., -, _)
@@ -18,7 +24,13 @@
 import crypto from 'node:crypto';
 import { generateId, hashPasswordPbkdf2 } from '../functions/_lib/crypto.ts';
 import { isValidEmail, isValidUsername, normalizeUsername } from '../functions/_lib/env.ts';
-import { sbInsert, sbSelect, sbUpdate } from '../functions/_lib/supabase.ts';
+import {
+  getSupabaseKeyMode,
+  isSupabaseConfigured,
+  sbInsert,
+  sbSelect,
+  sbUpdate,
+} from '../functions/_lib/supabase.ts';
 
 function generateStrongPassword(length = 20): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%*-_';
@@ -33,15 +45,21 @@ function generateStrongPassword(length = 20): string {
 async function main() {
   const env = {
     SUPABASE_URL: process.env.SUPABASE_URL,
+    SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
   };
 
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
-    console.error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY environment variables.');
+  if (!isSupabaseConfigured(env)) {
+    console.error(
+      'Missing valid SUPABASE_URL and SUPABASE_SECRET_KEY (or legacy SUPABASE_SERVICE_ROLE_KEY) environment variables.'
+    );
     process.exit(1);
   }
 
+  const keyMode = getSupabaseKeyMode(env);
   const resetMaster = process.argv.includes('--reset-master');
+  const requirePasswordChange = process.argv.includes('--require-password-change');
+
   const existing = await sbSelect<{
     id: string;
     name: string;
@@ -57,6 +75,7 @@ async function main() {
     console.log(`Name:       ${existing[0].name}`);
     console.log(`User ID:    ${existing[0].username || existing[0].email.split('@')[0]}`);
     console.log(`Email:      ${existing[0].email}`);
+    console.log(`Auth Mode:  ${keyMode}`);
     console.log('No duplicate account created. Pass --reset-master to rotate credentials.');
     return;
   }
@@ -82,6 +101,7 @@ async function main() {
       password_salt: salt,
       password_algo: algo,
       password_changed_at: nowIso,
+      ...(requirePasswordChange ? { must_change_password: true } : {}),
       mfa_enabled: false,
       mfa_force_enrollment: false,
       failed_login_attempts: 0,
@@ -99,7 +119,9 @@ async function main() {
     console.log(`User ID:  ${desiredUserId}`);
     console.log(`Email:    ${process.env.MASTER_ADMIN_EMAIL?.trim().toLowerCase() || existing[0].email}`);
     console.log(`Password: ${password}`);
-    console.log('Algo:     pbkdf2-sha256 (Cloudflare Pages native)');
+    console.log(`Algo:     ${algo} (Cloudflare Workers native)`);
+    console.log(`Key Mode: ${keyMode}`);
+    console.log('Reminder: Change this temporary password immediately after signing in.');
     return;
   }
 
@@ -123,6 +145,7 @@ async function main() {
     password_salt: salt,
     password_algo: algo,
     password_changed_at: nowIso,
+    ...(requirePasswordChange ? { must_change_password: true } : {}),
     email_verified_at: nowIso,
     mfa_enabled: false,
     mfa_force_enrollment: false,
@@ -137,7 +160,9 @@ async function main() {
   console.log(`User ID:  ${desiredUserId}`);
   console.log(`Email:    ${email}`);
   console.log(`Password: ${password}`);
-  console.log('Algo:     pbkdf2-sha256 (Cloudflare Pages native)');
+  console.log(`Algo:     ${algo} (Cloudflare Workers native)`);
+  console.log(`Key Mode: ${keyMode}`);
+  console.log('Reminder: Change this temporary password immediately after signing in.');
 }
 
 main().catch((err) => {

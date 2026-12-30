@@ -48,6 +48,7 @@ export interface AdminUserView {
   effectivePermissions: AdminPermission[];
   status: 'active' | 'invited' | 'suspended' | 'deactivated';
   passwordChangedAt: string;
+  mustChangePassword?: boolean;
   emailVerifiedAt: string | null;
   mfaEnabled: boolean;
   mfaEnrolledAt: string | null;
