@@ -117,6 +117,21 @@ async function startServer() {
     res.sendFile(resolved.fullPath);
   });
 
+  // Safe Admin API status endpoint (matches Cloudflare Pages Functions GET /api/admin)
+  app.get('/api/admin', (_req, res) => {
+    res.json({
+      ok: true,
+      service: 'global-infosoft-admin-api',
+      runtime: 'express',
+      databaseConfigured: true,
+      endpoints: {
+        health: 'GET /api/health',
+        authStatus: 'GET /api/admin/auth/status',
+        login: 'POST /api/admin/auth/login',
+      },
+    });
+  });
+
   // Mount enterprise admin authentication, MFA, RBAC, user management & audit trail APIs
   app.use('/api/admin', adminSecurityRouter);
   // Mount authoritative CMS persistence APIs (published public read + RBAC-protected admin writes)
