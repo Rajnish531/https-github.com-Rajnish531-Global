@@ -4,7 +4,11 @@
  * Optional fallback to legacy SUPABASE_SERVICE_ROLE_KEY JWTs ONLY when role=service_role
  * (accidentally configured role=anon JWTs and sb_publishable_ keys are strictly rejected).
  */
-import type { CfEnv } from './env.ts';
+export interface SupabaseLegacyEnv {
+  SUPABASE_URL?: string;
+  SUPABASE_SECRET_KEY?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+}
 
 export class DatabaseConfigError extends Error {
   code: string;
@@ -94,7 +98,7 @@ export function isPrivilegedSupabaseKey(key: string): boolean {
   return true;
 }
 
-function resolveKeySelection(env: CfEnv): {
+function resolveKeySelection(env: SupabaseLegacyEnv): {
   key: string;
   mode: SupabaseKeyMode;
   rejectedReason?: string;
@@ -128,11 +132,11 @@ function resolveKeySelection(env: CfEnv): {
   return { key: '', mode: 'none' };
 }
 
-export function getSupabaseKeyMode(env: CfEnv): SupabaseKeyMode {
+export function getSupabaseKeyMode(env: SupabaseLegacyEnv): SupabaseKeyMode {
   return resolveKeySelection(env).mode;
 }
 
-function getSupabaseConfig(env: CfEnv): { url: string; key: string; useBearerAuth: boolean } {
+function getSupabaseConfig(env: SupabaseLegacyEnv): { url: string; key: string; useBearerAuth: boolean } {
   const url = normalizeSupabaseUrl(env.SUPABASE_URL);
   const { key, rejectedReason } = resolveKeySelection(env);
 
@@ -165,14 +169,14 @@ function getSupabaseConfig(env: CfEnv): { url: string; key: string; useBearerAut
   };
 }
 
-export function isSupabaseConfigured(env: CfEnv): boolean {
+export function isSupabaseConfigured(env: SupabaseLegacyEnv): boolean {
   const url = normalizeSupabaseUrl(env.SUPABASE_URL);
   const { key } = resolveKeySelection(env);
   return Boolean(isValidSupabaseBaseUrl(url) && key);
 }
 
 async function sbFetch(
-  env: CfEnv,
+  env: SupabaseLegacyEnv,
   pathWithQuery: string,
   init: {
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
@@ -236,13 +240,13 @@ async function sbFetch(
   return res;
 }
 
-export async function sbSelect<T>(env: CfEnv, table: string, query = 'select=*'): Promise<T[]> {
+export async function sbSelect<T>(env: SupabaseLegacyEnv, table: string, query = 'select=*'): Promise<T[]> {
   const res = await sbFetch(env, `${table}?${query}`, { method: 'GET' });
   const data = (await res.json()) as T[];
   return Array.isArray(data) ? data : [];
 }
 
-export async function sbInsert<T>(env: CfEnv, table: string, row: Record<string, unknown>): Promise<T> {
+export async function sbInsert<T>(env: SupabaseLegacyEnv, table: string, row: Record<string, unknown>): Promise<T> {
   const res = await sbFetch(env, table, {
     method: 'POST',
     body: row,
@@ -253,7 +257,7 @@ export async function sbInsert<T>(env: CfEnv, table: string, row: Record<string,
 }
 
 export async function sbUpsert<T>(
-  env: CfEnv,
+  env: SupabaseLegacyEnv,
   table: string,
   row: Record<string, unknown>,
   onConflict?: string
@@ -269,7 +273,7 @@ export async function sbUpsert<T>(
 }
 
 export async function sbUpdate<T>(
-  env: CfEnv,
+  env: SupabaseLegacyEnv,
   table: string,
   filterQuery: string,
   patch: Record<string, unknown>
@@ -283,7 +287,7 @@ export async function sbUpdate<T>(
   return Array.isArray(rows) ? rows : [];
 }
 
-export async function sbDelete(env: CfEnv, table: string, filterQuery: string): Promise<void> {
+export async function sbDelete(env: SupabaseLegacyEnv, table: string, filterQuery: string): Promise<void> {
   await sbFetch(env, `${table}?${filterQuery}`, { method: 'DELETE' });
 }
 
@@ -299,7 +303,7 @@ export interface SupabaseHealthStatus {
  * connectivity, privileged API key acceptance, and schema presence.
  * Never returns secret values, URLs, or personal data.
  */
-export async function checkSupabaseConnection(env: CfEnv): Promise<SupabaseHealthStatus> {
+export async function checkSupabaseConnection(env: SupabaseLegacyEnv): Promise<SupabaseHealthStatus> {
   const keyMode = getSupabaseKeyMode(env);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);

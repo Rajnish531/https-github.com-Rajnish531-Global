@@ -1,15 +1,14 @@
 /**
- * Exact Cloudflare Pages Function route for:
+ * Exact Cloudflare Worker / Pages Function route for:
  *   POST /api/admin/auth/login
  *
- * Authenticates authorized administrator accounts directly against Supabase
- * (public.admin_users + public.admin_sessions) using Web Crypto PBKDF2-SHA256
+ * Authenticates authorized administrator accounts directly against Cloudflare D1
+ * (admin_users + admin_sessions) using Web Crypto PBKDF2-SHA256
  * with 5-attempt / 10-minute temporary throttling and HttpOnly session cookies.
- * Zero separate Express or Node.js server required.
  */
 import { performDirectLogin } from '../../../_lib/auth.ts';
+import { DatabaseConfigError, DatabaseRequestError } from '../../../_lib/d1.ts';
 import { jsonError, readJsonBody, type CfContext } from '../../../_lib/env.ts';
-import { DatabaseConfigError, SupabaseRequestError } from '../../../_lib/supabase.ts';
 
 export async function onRequestPost(context: CfContext): Promise<Response> {
   const parsed = await readJsonBody<Record<string, unknown>>(context.request);
@@ -21,8 +20,8 @@ export async function onRequestPost(context: CfContext): Promise<Response> {
     if (err instanceof DatabaseConfigError) {
       return jsonError(err.status, err.message, err.code);
     }
-    if (err instanceof SupabaseRequestError) {
-      console.error('[CF Login] Supabase error:', err.status, err.code || '', err.message);
+    if (err instanceof DatabaseRequestError) {
+      console.error('[CF Login] D1 error:', err.status, err.code || '', err.message);
       return jsonError(500, 'Authentication service encountered a database error.', 'DB_ERROR');
     }
     console.error('[CF Login] Unexpected error:', err instanceof Error ? err.message : err);

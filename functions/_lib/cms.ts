@@ -1,8 +1,7 @@
 /**
- * Authoritative Supabase-backed CMS Persistence for Cloudflare Pages Functions.
+ * Authoritative Cloudflare D1-backed CMS Persistence for Cloudflare Workers.
  * Stores all 17 CMS collections + optimistic concurrency versions + revision history
- * inside public.app_cms_state (singleton id = 1, service_role only), while syncing
- * core relational tables cleanly when updated.
+ * inside app_cms_state (singleton id = 1), while syncing core relational tables cleanly when updated.
  */
 import {
   DEFAULT_HOME_SECTIONS,
@@ -46,7 +45,7 @@ import type {
 } from '../../src/types.ts';
 import type { CfEnv } from './env.ts';
 import { generateId } from './crypto.ts';
-import { sbSelect, sbUpsert } from './supabase.ts';
+import { d1Select, d1Upsert } from './d1.ts';
 
 export type CmsCollectionKey =
   | 'settings'
@@ -214,7 +213,10 @@ function hydrateMeta(raw: Partial<CmsMeta> | undefined): CmsMeta {
 }
 
 export async function loadCmsState(env: CfEnv): Promise<{ data: CmsPersistedData; meta: CmsMeta }> {
-  const rows = await sbSelect<CmsStoreRow>(env, 'app_cms_state', 'select=*&id=eq.1&limit=1');
+  const rows = await d1Select<CmsStoreRow>(env, 'app_cms_state', {
+    where: [{ column: 'id', op: 'eq', value: 1 }],
+    limit: 1,
+  });
   if (rows[0]) {
     return {
       data: hydrateData(rows[0].data),
@@ -223,7 +225,7 @@ export async function loadCmsState(env: CfEnv): Promise<{ data: CmsPersistedData
   }
   const data = buildBaselineCmsData();
   const meta = buildBaselineCmsMeta('seed');
-  await sbUpsert<CmsStoreRow>(
+  await d1Upsert<CmsStoreRow>(
     env,
     'app_cms_state',
     { id: 1, data, meta, updated_at: meta.updatedAt },
@@ -281,7 +283,7 @@ export async function commitCmsMutation<T>(
     current.meta.history.length = 150;
   }
 
-  await sbUpsert<CmsStoreRow>(
+  await d1Upsert<CmsStoreRow>(
     env,
     'app_cms_state',
     { id: 1, data: current.data, meta: current.meta, updated_at: nowIso },
@@ -363,8 +365,8 @@ export function buildAdminCmsPayload(data: CmsPersistedData, meta: CmsMeta) {
 }
 
 /**
- * Best-effort sync of core settings/records to normalized Supabase tables
- * so existing SQL queries and dashboards stay aligned with app_cms_state.
+ * Best-effort sync of core settings/records to normalized D1 SQLite tables
+ * so relational queries stay aligned with app_cms_state.
  */
 export async function syncRelationalBestEffort(
   env: CfEnv,

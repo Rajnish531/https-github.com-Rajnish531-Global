@@ -1,7 +1,7 @@
 /**
- * Shared Authentication, RBAC, Session, and Audit helpers for Cloudflare Pages Functions.
- * Reuses the existing public.admin_users, public.admin_sessions, public.admin_login_activity,
- * and public.admin_audit_logs tables in Supabase.
+ * Shared Authentication, RBAC, Session, and Audit helpers for Cloudflare Workers.
+ * Uses Cloudflare D1 (env.DB) tables: admin_users, admin_sessions, admin_login_activity,
+ * and admin_audit_logs.
  */
 import {
   MAX_FAILED_LOGIN_ATTEMPTS,
@@ -23,7 +23,7 @@ import {
   sha256Hex,
   verifyPasswordHash,
 } from './crypto.ts';
-import { sbInsert, sbSelect, sbUpdate } from './supabase.ts';
+import { d1Insert, d1Select, d1Update } from './d1.ts';
 
 export type AdminRole =
   | 'super_admin'
@@ -368,7 +368,7 @@ export async function logLoginEvent(
     const ip = getClientIp(request, env);
     const ua = parseUserAgent(request.headers.get('user-agent'));
     const geo = geoFromRequest(request, env);
-    await sbInsert(env, 'admin_login_activity', {
+    await d1Insert(env, 'admin_login_activity', {
       id: generateId('LOG'),
       timestamp_utc: new Date().toISOString(),
       event_type: data.eventType,
@@ -411,10 +411,10 @@ export async function appendAuditLog(
     const ip = getClientIp(request, env);
     const ua = parseUserAgent(request.headers.get('user-agent'));
     const geo = geoFromRequest(request, env);
-    const lastRows = await sbSelect<{ sequence: number; entry_hash: string }>(
+    const lastRows = await d1Select<{ sequence: number; entry_hash: string }>(
       env,
       'admin_audit_logs',
-      'select=sequence,entry_hash&order=sequence.desc&limit=1'
+      { columns: ['sequence', 'entry_hash'], orderBy: { column: 'sequence', dir: 'DESC' }, limit: 1 }
     );
     const prevSeq = lastRows[0]?.sequence || 0;
     const prevHash = lastRows[0]?.entry_hash || 'GENESIS';
@@ -424,7 +424,7 @@ export async function appendAuditLog(
     const entryHash = await sha256Hex(
       `${sequence}|${prevHash}|${nowIso}|${actor.id}|${entry.action}|${entry.module}|${entry.summary}`
     );
-    await sbInsert(env, 'admin_audit_logs', {
+    await d1Insert(env, 'admin_audit_logs', {
       id,
       sequence,
       timestamp_utc: nowIso,
@@ -467,7 +467,7 @@ export async function createAdminSession(
   const geo = geoFromRequest(request, env);
   const ip = getClientIp(request, env);
 
-  const session = await sbInsert<DbAdminSession>(env, 'admin_sessions', {
+  const session = await d1Insert<DbAdminSession>(env, 'admin_sessions', {
     session_ref: generateId('SES'),
     token_hash: tokenHash,
     user_id: user.id,
@@ -500,10 +500,13 @@ export async function revokeAllUserSessions(
   userId: string,
   reason: string
 ): Promise<void> {
-  await sbUpdate(
+  await d1Update(
     env,
     'admin_sessions',
-    `user_id=eq.${encodeURIComponent(userId)}&revoked_at=is.null`,
+    [
+      { column: 'user_id', op: 'eq', value: userId },
+      { column: 'revoked_at', op: 'isNull' },
+    ],
     { revoked_at: new Date().toISOString(), revoke_reason: reason }
   );
 }
@@ -515,25 +518,22 @@ export async function findAdminUserByIdentifier(
   const clean = identifier.trim().toLowerCase();
   if (!clean) return null;
 
-  const byEmail = await sbSelect<DbAdminUser>(
-    env,
-    'admin_users',
-    `select=*&email=eq.${encodeURIComponent(clean)}&limit=1`
-  );
+  const byEmail = await d1Select<DbAdminUser>(env, 'admin_users', {
+    where: [{ column: 'email', op: 'eq', value: clean }],
+    limit: 1,
+  });
   if (byEmail[0]) return byEmail[0];
 
-  const byUsername = await sbSelect<DbAdminUser>(
-    env,
-    'admin_users',
-    `select=*&username=ilike.${encodeURIComponent(clean)}&limit=1`
-  );
+  const byUsername = await d1Select<DbAdminUser>(env, 'admin_users', {
+    where: [{ column: 'username', op: 'ilike', value: clean }],
+    limit: 1,
+  });
   if (byUsername[0]) return byUsername[0];
 
-  const byId = await sbSelect<DbAdminUser>(
-    env,
-    'admin_users',
-    `select=*&id=ilike.${encodeURIComponent(clean)}&limit=1`
-  );
+  const byId = await d1Select<DbAdminUser>(env, 'admin_users', {
+    where: [{ column: 'id', op: 'ilike', value: clean }],
+    limit: 1,
+  });
   return byId[0] || null;
 }
 
@@ -551,20 +551,18 @@ export async function requireAdminAuth(
     return { ok: false, response: jsonError(401, 'Authentication required.', 'UNAUTHENTICATED') };
   }
   const tokenHash = await sha256Hex(token);
-  const sessions = await sbSelect<DbAdminSession>(
-    env,
-    'admin_sessions',
-    `select=*&token_hash=eq.${encodeURIComponent(tokenHash)}&limit=1`
-  );
+  const sessions = await d1Select<DbAdminSession>(env, 'admin_sessions', {
+    where: [{ column: 'token_hash', op: 'eq', value: tokenHash }],
+    limit: 1,
+  });
   const session = sessions[0];
   if (!session || session.revoked_at || Date.parse(session.expires_at) <= Date.now()) {
     return { ok: false, response: jsonError(401, 'Session expired. Please sign in again.', 'SESSION_INVALID') };
   }
-  const users = await sbSelect<DbAdminUser>(
-    env,
-    'admin_users',
-    `select=*&id=eq.${encodeURIComponent(session.user_id)}&limit=1`
-  );
+  const users = await d1Select<DbAdminUser>(env, 'admin_users', {
+    where: [{ column: 'id', op: 'eq', value: session.user_id }],
+    limit: 1,
+  });
   const user = users[0];
   if (!user || user.status !== 'active') {
     return { ok: false, response: jsonError(401, 'Administrator account is inactive.', 'ACCOUNT_INACTIVE') };
@@ -574,9 +572,12 @@ export async function requireAdminAuth(
   if (Date.now() - Date.parse(session.last_seen_at) > 5 * 60 * 1000) {
     const nowIso = new Date().toISOString();
     session.last_seen_at = nowIso;
-    void sbUpdate(env, 'admin_sessions', `session_ref=eq.${encodeURIComponent(session.session_ref)}`, {
-      last_seen_at: nowIso,
-    }).catch(() => {});
+    void d1Update(
+      env,
+      'admin_sessions',
+      [{ column: 'session_ref', op: 'eq', value: session.session_ref }],
+      { last_seen_at: nowIso }
+    ).catch(() => {});
   }
 
   return { ok: true, auth: { user, session } };
@@ -604,7 +605,10 @@ export async function performDirectLogin(
     return jsonError(422, 'User ID / Email and password are required.', 'VALIDATION_ERROR');
   }
 
-  const allUsersCountRows = await sbSelect<{ id: string }>(env, 'admin_users', 'select=id&limit=1');
+  const allUsersCountRows = await d1Select<{ id: string }>(env, 'admin_users', {
+    columns: ['id'],
+    limit: 1,
+  });
   if (allUsersCountRows.length === 0) {
     return jsonError(
       409,
@@ -657,7 +661,7 @@ export async function performDirectLogin(
       ? new Date(Date.now() + THROTTLE_MINUTES * 60 * 1000).toISOString()
       : null;
 
-    await sbUpdate(env, 'admin_users', `id=eq.${encodeURIComponent(user.id)}`, {
+    await d1Update(env, 'admin_users', [{ column: 'id', op: 'eq', value: user.id }], {
       failed_login_attempts: reachedLimit ? 0 : attempts,
       locked_until: lockedUntil,
       updated_at: new Date().toISOString(),
@@ -684,10 +688,10 @@ export async function performDirectLogin(
 
   const nowIso = new Date().toISOString();
   const ip = getClientIp(request, env);
-  const updatedUsers = await sbUpdate<DbAdminUser>(
+  const updatedUsers = await d1Update<DbAdminUser>(
     env,
     'admin_users',
-    `id=eq.${encodeURIComponent(user.id)}`,
+    [{ column: 'id', op: 'eq', value: user.id }],
     {
       failed_login_attempts: 0,
       locked_until: null,

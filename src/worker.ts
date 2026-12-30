@@ -2,7 +2,7 @@
  * Global Infosoft — Cloudflare Workers (with Static Assets) Entrypoint.
  *
  * Routes /api and /api/* first (via wrangler.jsonc run_worker_first) directly to
- * the shared edge handlers in functions/ backed by Supabase PostgREST + Web Crypto
+ * the shared edge handlers in functions/ backed by Cloudflare D1 (env.DB) + Web Crypto
  * PBKDF2-SHA256 (zero nodejs_compat required). Returns JSON 404 for unknown /api/*
  * routes and delegates all non-API requests to the ASSETS binding (SPA fallback).
  */

@@ -2,10 +2,10 @@
  * Shared Cloudflare Pages Functions environment, HTTP, and cookie helpers.
  */
 
+import type { D1Database } from './d1.ts';
+
 export interface CfEnv {
-  SUPABASE_URL?: string;
-  SUPABASE_SECRET_KEY?: string;
-  SUPABASE_SERVICE_ROLE_KEY?: string;
+  DB?: D1Database;
   ADMIN_SECURITY_MASTER_KEY?: string;
   TRUSTED_PROXY_IPS?: string;
   GEOIP_API_KEY?: string;

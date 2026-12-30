@@ -1,9 +1,8 @@
 /**
- * Global Infosoft — Complete Native Cloudflare Pages Functions API Router.
+ * Global Infosoft — Complete Native Cloudflare Worker API Router.
  *
- * Handles ALL /api/* endpoints directly inside Cloudflare Pages backed by Supabase
- * (HTTPS PostgREST + server-side SUPABASE_SECRET_KEY / legacy SUPABASE_SERVICE_ROLE_KEY secret) — zero separate
- * Express or Node.js hosting server required.
+ * Handles ALL /api/* endpoints directly inside Cloudflare Workers backed by Cloudflare D1
+ * (SQLite binding env.DB -> global-infosoft-db) — zero separate Express or Node.js hosting server required.
  *
  * Note: POST /api/admin/auth/login is handled directly by functions/api/admin/auth/login.ts
  * (exact route precedence). Unknown /api/* endpoints always return genuine JSON 404.
@@ -64,15 +63,18 @@ import {
 } from '../_lib/env.ts';
 import {
   DatabaseConfigError,
-  SupabaseRequestError,
-  checkSupabaseConnection,
-  isSupabaseConfigured,
-  sbDelete,
-  sbInsert,
-  sbSelect,
-  sbUpdate,
-  sbUpsert,
-} from '../_lib/supabase.ts';
+  DatabaseRequestError,
+  checkD1Connection,
+  d1Batch,
+  d1Insert,
+  d1Select,
+  d1Update,
+  d1Upsert,
+  getD1,
+  isD1BindingPresent,
+  prepareDelete,
+  prepareUpdate,
+} from '../_lib/d1.ts';
 import {
   CUSTOMER_TYPES,
   FEEDBACK_SERVICE_CATEGORIES,
@@ -136,9 +138,9 @@ function mapCmsError(err: unknown): Response {
   if (status === 409 && code === 'VERSION_CONFLICT') {
     return jsonError(409, (err as Error).message, 'VERSION_CONFLICT', { currentVersion });
   }
-  if (err instanceof SupabaseRequestError) {
-    console.error('[CF API] Supabase error:', err.status, err.code || '', err.message);
-    return jsonError(500, 'Database operation failed. Please try again.', 'DB_ERROR');
+  if (err instanceof DatabaseRequestError) {
+    console.error('[CF API] D1 error:', err.status, err.code || '', err.message);
+    return jsonError(err.status >= 400 && err.status < 500 ? err.status : 500, err.status === 409 ? err.message : 'Database operation failed. Please try again.', err.code || 'DB_ERROR');
   }
   console.error('[CF API] Error:', err instanceof Error ? err.message : err);
   return jsonError(500, 'Unable to complete the request right now.', 'INTERNAL_ERROR');
@@ -197,14 +199,19 @@ async function routeApi(context: CfContext): Promise<Response> {
   // 1. Health & Payment Status
   // -------------------------------------------------------------------------
   if (pathname === '/api/health' && method === 'GET') {
-    const dbHealth = await checkSupabaseConnection(env);
+    const dbHealth = await checkD1Connection(env);
     return jsonResponse(
       {
         ok: dbHealth.connected,
         runtime: 'cloudflare-edge',
+        databaseProvider: dbHealth.provider,
         databaseConfigured: dbHealth.connected,
         databaseStatus: dbHealth.connected ? 'connected' : 'error',
-        keyMode: dbHealth.keyMode,
+        tablesVerified: dbHealth.tablesVerified,
+        requiredTables: dbHealth.requiredTables,
+        ...(dbHealth.missingTables && dbHealth.missingTables.length > 0
+          ? { missingTables: dbHealth.missingTables }
+          : {}),
         ...(dbHealth.connected
           ? {}
           : {
@@ -229,10 +236,10 @@ async function routeApi(context: CfContext): Promise<Response> {
   // 2. Public CMS Read & Form Submissions
   // -------------------------------------------------------------------------
   if (pathname === '/api/cms/public' && method === 'GET') {
-    if (!isSupabaseConfigured(env)) {
+    if (!isD1BindingPresent(env)) {
       return jsonError(
         503,
-        'Database credentials are not configured in Cloudflare yet. Set SUPABASE_URL and SUPABASE_SECRET_KEY (sb_secret_...) as Secrets.',
+        'Cloudflare D1 binding (env.DB) is not configured yet. Bind global-infosoft-db as "DB" in wrangler.jsonc and redeploy.',
         'DATABASE_NOT_CONFIGURED'
       );
     }
@@ -294,7 +301,7 @@ async function routeApi(context: CfContext): Promise<Response> {
     );
 
     await syncRelationalBestEffort(env, async () => {
-      await sbUpsert(
+      await d1Upsert(
         env,
         'enquiries',
         {
@@ -362,7 +369,7 @@ async function routeApi(context: CfContext): Promise<Response> {
     );
 
     await syncRelationalBestEffort(env, async () => {
-      await sbUpsert(
+      await d1Upsert(
         env,
         'support_tickets',
         {
@@ -564,18 +571,22 @@ async function routeApi(context: CfContext): Promise<Response> {
   // 3. Public Admin Auth Routes
   // -------------------------------------------------------------------------
   if (pathname === '/api/admin/auth/status' && method === 'GET') {
-    if (!isSupabaseConfigured(env)) {
+    if (!isD1BindingPresent(env)) {
       return jsonError(
         503,
-        'Database credentials are not configured in Cloudflare yet. Set SUPABASE_URL and SUPABASE_SECRET_KEY (sb_secret_...) as Secrets in Workers & Pages > Settings > Variables and Secrets, then redeploy.',
+        'Cloudflare D1 binding (env.DB) is not configured yet. Bind global-infosoft-db as "DB" in wrangler.jsonc and redeploy.',
         'DATABASE_NOT_CONFIGURED'
       );
     }
-    const existing = await sbSelect<{ id: string }>(env, 'admin_users', 'select=id&limit=1');
+    const existing = await d1Select<{ id: string }>(env, 'admin_users', {
+      columns: ['id'],
+      limit: 1,
+    });
     return jsonResponse({
       ok: true,
       simpleAuth: true,
       runtime: 'cloudflare-edge',
+      databaseProvider: 'cloudflare-d1',
       setupRequired: existing.length === 0,
       defaultTimezone: getDefaultTimezone(env),
       geoIpProvider: isGeoIpConfigured(env) ? 'cloudflare' : 'disabled',
@@ -593,7 +604,10 @@ async function routeApi(context: CfContext): Promise<Response> {
   }
 
   if (pathname === '/api/admin/auth/bootstrap' && method === 'POST') {
-    const existing = await sbSelect<{ id: string }>(env, 'admin_users', 'select=id&limit=1');
+    const existing = await d1Select<{ id: string }>(env, 'admin_users', {
+      columns: ['id'],
+      limit: 1,
+    });
     if (existing.length > 0) {
       return jsonError(403, 'Initial setup is already complete. Public registration is disabled.', 'BOOTSTRAP_DISABLED');
     }
@@ -615,7 +629,7 @@ async function routeApi(context: CfContext): Promise<Response> {
 
     const nowIso = new Date().toISOString();
     const { hash, salt, algo } = await hashPasswordPbkdf2(password);
-    const newUser = await sbInsert<DbAdminUser>(env, 'admin_users', {
+    const newUser = await d1Insert<DbAdminUser>(env, 'admin_users', {
       id: generateId('USR'),
       name,
       username,
@@ -686,10 +700,13 @@ async function routeApi(context: CfContext): Promise<Response> {
       return jsonError(422, 'Valid reset token and password (8+ characters) are required.');
     }
     const tokenHash = await sha256Hex(token);
-    const resets = await sbSelect<{ id: string; user_id: string; expires_at: string; used_at: string | null }>(
+    const resets = await d1Select<{ id: string; user_id: string; expires_at: string; used_at: string | null }>(
       env,
       'admin_password_resets',
-      `select=*&token_hash=eq.${encodeURIComponent(tokenHash)}&limit=1`
+      {
+        where: [{ column: 'token_hash', op: 'eq', value: tokenHash }],
+        limit: 1,
+      }
     );
     const rst = resets[0];
     if (!rst || rst.used_at || Date.parse(rst.expires_at) <= Date.now()) {
@@ -697,17 +714,30 @@ async function routeApi(context: CfContext): Promise<Response> {
     }
     const { hash, salt, algo } = await hashPasswordPbkdf2(newPassword);
     const nowIso = new Date().toISOString();
-    await sbUpdate(env, 'admin_users', `id=eq.${encodeURIComponent(rst.user_id)}`, {
-      password_hash: hash,
-      password_salt: salt,
-      password_algo: algo,
-      password_changed_at: nowIso,
-      failed_login_attempts: 0,
-      locked_until: null,
-      updated_at: nowIso,
-    });
-    await sbUpdate(env, 'admin_password_resets', `id=eq.${encodeURIComponent(rst.id)}`, { used_at: nowIso });
-    await revokeAllUserSessions(env, rst.user_id, 'Password reset completed');
+    const db = getD1(env);
+    await d1Batch(env, [
+      prepareUpdate(db, 'admin_users', [{ column: 'id', op: 'eq', value: rst.user_id }], {
+        password_hash: hash,
+        password_salt: salt,
+        password_algo: algo,
+        password_changed_at: nowIso,
+        failed_login_attempts: 0,
+        locked_until: null,
+        updated_at: nowIso,
+      }),
+      prepareUpdate(db, 'admin_password_resets', [{ column: 'id', op: 'eq', value: rst.id }], {
+        used_at: nowIso,
+      }),
+      prepareUpdate(
+        db,
+        'admin_sessions',
+        [
+          { column: 'user_id', op: 'eq', value: rst.user_id },
+          { column: 'revoked_at', op: 'isNull' },
+        ],
+        { revoked_at: nowIso, revoke_reason: 'Password reset completed' }
+      ),
+    ]);
     return jsonResponse({ ok: true, message: 'Password updated. Please sign in with your new password.' });
   }
 
@@ -735,7 +765,7 @@ async function routeApi(context: CfContext): Promise<Response> {
   }
 
   if (pathname === '/api/admin/auth/logout' && method === 'POST') {
-    await sbUpdate(env, 'admin_sessions', `session_ref=eq.${encodeURIComponent(session.session_ref)}`, {
+    await d1Update(env, 'admin_sessions', [{ column: 'session_ref', op: 'eq', value: session.session_ref }], {
       revoked_at: new Date().toISOString(),
       revoke_reason: 'User signed out',
     });
@@ -759,7 +789,7 @@ async function routeApi(context: CfContext): Promise<Response> {
     const valid = await verifyPasswordHash(pw, user.password_salt, user.password_hash, user.password_algo);
     if (!valid) return jsonError(401, 'Current password is incorrect.');
     const nowIso = new Date().toISOString();
-    await sbUpdate(env, 'admin_sessions', `session_ref=eq.${encodeURIComponent(session.session_ref)}`, {
+    await d1Update(env, 'admin_sessions', [{ column: 'session_ref', op: 'eq', value: session.session_ref }], {
       reauth_verified_at: nowIso,
     });
     return jsonResponse({ ok: true, reauthVerifiedAt: nowIso });
@@ -789,21 +819,27 @@ async function routeApi(context: CfContext): Promise<Response> {
       if (!ok) return jsonError(401, 'Confirm your current password to change your User ID or email.');
     }
 
-    const dupEmail = await sbSelect<{ id: string }>(
-      env,
-      'admin_users',
-      `select=id&email=eq.${encodeURIComponent(nextEmail)}&id=neq.${encodeURIComponent(user.id)}&limit=1`
-    );
+    const dupEmail = await d1Select<{ id: string }>(env, 'admin_users', {
+      columns: ['id'],
+      where: [
+        { column: 'email', op: 'eq', value: nextEmail },
+        { column: 'id', op: 'neq', value: user.id },
+      ],
+      limit: 1,
+    });
     if (dupEmail.length > 0) return jsonError(409, 'Another account already uses this email address.');
 
-    const dupUser = await sbSelect<{ id: string }>(
-      env,
-      'admin_users',
-      `select=id&username=ilike.${encodeURIComponent(nextUsername)}&id=neq.${encodeURIComponent(user.id)}&limit=1`
-    );
+    const dupUser = await d1Select<{ id: string }>(env, 'admin_users', {
+      columns: ['id'],
+      where: [
+        { column: 'username', op: 'ilike', value: nextUsername },
+        { column: 'id', op: 'neq', value: user.id },
+      ],
+      limit: 1,
+    });
     if (dupUser.length > 0) return jsonError(409, 'Another account already uses this User ID.');
 
-    const updated = await sbUpdate<DbAdminUser>(env, 'admin_users', `id=eq.${encodeURIComponent(user.id)}`, {
+    const updated = await d1Update<DbAdminUser>(env, 'admin_users', [{ column: 'id', op: 'eq', value: user.id }], {
       name: nextName,
       username: nextUsername,
       email: nextEmail,
@@ -831,7 +867,7 @@ async function routeApi(context: CfContext): Promise<Response> {
     if (!ok) return jsonError(401, 'Current password is incorrect.');
     const { hash, salt, algo } = await hashPasswordPbkdf2(newPassword);
     const nowIso = new Date().toISOString();
-    await sbUpdate(env, 'admin_users', `id=eq.${encodeURIComponent(user.id)}`, {
+    await d1Update(env, 'admin_users', [{ column: 'id', op: 'eq', value: user.id }], {
       password_hash: hash,
       password_salt: salt,
       password_algo: algo,
@@ -864,7 +900,9 @@ async function routeApi(context: CfContext): Promise<Response> {
   if (pathname === '/api/admin/users' && method === 'GET') {
     const denied = requirePermissionResponse(user, 'users.view');
     if (denied) return denied;
-    const rows = await sbSelect<DbAdminUser>(env, 'admin_users', 'select=*&order=created_at.asc');
+    const rows = await d1Select<DbAdminUser>(env, 'admin_users', {
+      orderBy: { column: 'created_at', dir: 'ASC' },
+    });
     return jsonResponse({ ok: true, users: rows.map(sanitizeUser) });
   }
 
@@ -893,14 +931,22 @@ async function routeApi(context: CfContext): Promise<Response> {
       return jsonError(403, 'Only a Super Administrator can create another Super Administrator.');
     }
 
-    const dupEmail = await sbSelect<{ id: string }>(env, 'admin_users', `select=id&email=eq.${encodeURIComponent(email)}&limit=1`);
+    const dupEmail = await d1Select<{ id: string }>(env, 'admin_users', {
+      columns: ['id'],
+      where: [{ column: 'email', op: 'eq', value: email }],
+      limit: 1,
+    });
     if (dupEmail.length > 0) return jsonError(409, 'An account with this email already exists.');
-    const dupUser = await sbSelect<{ id: string }>(env, 'admin_users', `select=id&username=ilike.${encodeURIComponent(username)}&limit=1`);
+    const dupUser = await d1Select<{ id: string }>(env, 'admin_users', {
+      columns: ['id'],
+      where: [{ column: 'username', op: 'ilike', value: username }],
+      limit: 1,
+    });
     if (dupUser.length > 0) return jsonError(409, 'An account with this User ID already exists.');
 
     const nowIso = new Date().toISOString();
     const { hash, salt, algo } = await hashPasswordPbkdf2(password);
-    const created = await sbInsert<DbAdminUser>(env, 'admin_users', {
+    const created = await d1Insert<DbAdminUser>(env, 'admin_users', {
       id: generateId('USR'),
       name,
       username,
@@ -944,7 +990,10 @@ async function routeApi(context: CfContext): Promise<Response> {
     const newPassword = String(parsed.data.newPassword || '');
     if (newPassword.length < 8) return jsonError(422, 'New password must be at least 8 characters long.');
 
-    const rows = await sbSelect<DbAdminUser>(env, 'admin_users', `select=*&id=eq.${encodeURIComponent(targetId)}&limit=1`);
+    const rows = await d1Select<DbAdminUser>(env, 'admin_users', {
+      where: [{ column: 'id', op: 'eq', value: targetId }],
+      limit: 1,
+    });
     const target = rows[0];
     if (!target) return jsonError(404, 'Administrator account not found.');
     if (target.role === 'super_admin' && user.role !== 'super_admin') {
@@ -953,16 +1002,27 @@ async function routeApi(context: CfContext): Promise<Response> {
 
     const { hash, salt, algo } = await hashPasswordPbkdf2(newPassword);
     const nowIso = new Date().toISOString();
-    await sbUpdate(env, 'admin_users', `id=eq.${encodeURIComponent(target.id)}`, {
-      password_hash: hash,
-      password_salt: salt,
-      password_algo: algo,
-      password_changed_at: nowIso,
-      failed_login_attempts: 0,
-      locked_until: null,
-      updated_at: nowIso,
-    });
-    await revokeAllUserSessions(env, target.id, 'Password reset by administrator');
+    const db = getD1(env);
+    await d1Batch(env, [
+      prepareUpdate(db, 'admin_users', [{ column: 'id', op: 'eq', value: target.id }], {
+        password_hash: hash,
+        password_salt: salt,
+        password_algo: algo,
+        password_changed_at: nowIso,
+        failed_login_attempts: 0,
+        locked_until: null,
+        updated_at: nowIso,
+      }),
+      prepareUpdate(
+        db,
+        'admin_sessions',
+        [
+          { column: 'user_id', op: 'eq', value: target.id },
+          { column: 'revoked_at', op: 'isNull' },
+        ],
+        { revoked_at: nowIso, revoke_reason: 'Password reset by administrator' }
+      ),
+    ]);
     return jsonResponse({ ok: true, message: 'Password reset successfully. Previous sessions have been signed out.' });
   }
 
@@ -972,15 +1032,20 @@ async function routeApi(context: CfContext): Promise<Response> {
     const denied = requirePermissionResponse(user, 'users.manage');
     if (denied) return denied;
     const targetId = decodeSeg(userMatch[1]);
-    const rows = await sbSelect<DbAdminUser>(env, 'admin_users', `select=*&id=eq.${encodeURIComponent(targetId)}&limit=1`);
+    const rows = await d1Select<DbAdminUser>(env, 'admin_users', {
+      where: [{ column: 'id', op: 'eq', value: targetId }],
+      limit: 1,
+    });
     const target = rows[0];
     if (!target) return jsonError(404, 'Administrator account not found.');
 
-    const activeSuperAdmins = await sbSelect<{ id: string }>(
-      env,
-      'admin_users',
-      'select=id&role=eq.super_admin&status=eq.active'
-    );
+    const activeSuperAdmins = await d1Select<{ id: string }>(env, 'admin_users', {
+      columns: ['id'],
+      where: [
+        { column: 'role', op: 'eq', value: 'super_admin' },
+        { column: 'status', op: 'eq', value: 'active' },
+      ],
+    });
     const isLastSuperAdmin = target.role === 'super_admin' && target.status === 'active' && activeSuperAdmins.length <= 1;
 
     if (method === 'DELETE') {
@@ -990,8 +1055,21 @@ async function routeApi(context: CfContext): Promise<Response> {
       if (target.role === 'super_admin' && user.role !== 'super_admin') {
         return jsonError(403, 'Only a Super Administrator can delete a Super Administrator.');
       }
-      await revokeAllUserSessions(env, target.id, 'Account deleted');
-      await sbDelete(env, 'admin_users', `id=eq.${encodeURIComponent(target.id)}`);
+      const db = getD1(env);
+      const nowIso = new Date().toISOString();
+      await d1Batch(env, [
+        prepareUpdate(
+          db,
+          'admin_sessions',
+          [
+            { column: 'user_id', op: 'eq', value: target.id },
+            { column: 'revoked_at', op: 'isNull' },
+          ],
+          { revoked_at: nowIso, revoke_reason: 'Account deleted' }
+        ),
+        prepareDelete(db, 'admin_sessions', [{ column: 'user_id', op: 'eq', value: target.id }]),
+        prepareDelete(db, 'admin_users', [{ column: 'id', op: 'eq', value: target.id }]),
+      ]);
       await appendAuditLog(env, request, user, {
         action: 'admin_user_deleted',
         module: 'users',
@@ -1018,22 +1096,28 @@ async function routeApi(context: CfContext): Promise<Response> {
     if (b.username !== undefined) {
       const u = normalizeUsername(b.username);
       if (!isValidUsername(u)) return jsonError(422, 'Invalid User ID format.');
-      const dup = await sbSelect<{ id: string }>(
-        env,
-        'admin_users',
-        `select=id&username=ilike.${encodeURIComponent(u)}&id=neq.${encodeURIComponent(target.id)}&limit=1`
-      );
+      const dup = await d1Select<{ id: string }>(env, 'admin_users', {
+        columns: ['id'],
+        where: [
+          { column: 'username', op: 'ilike', value: u },
+          { column: 'id', op: 'neq', value: target.id },
+        ],
+        limit: 1,
+      });
       if (dup.length > 0) return jsonError(409, 'Another account already uses this User ID.');
       patch.username = u;
     }
     if (b.email !== undefined) {
       const em = cleanStr(b.email, 160).toLowerCase();
       if (!isValidEmail(em)) return jsonError(422, 'Enter a valid email address.');
-      const dup = await sbSelect<{ id: string }>(
-        env,
-        'admin_users',
-        `select=id&email=eq.${encodeURIComponent(em)}&id=neq.${encodeURIComponent(target.id)}&limit=1`
-      );
+      const dup = await d1Select<{ id: string }>(env, 'admin_users', {
+        columns: ['id'],
+        where: [
+          { column: 'email', op: 'eq', value: em },
+          { column: 'id', op: 'neq', value: target.id },
+        ],
+        limit: 1,
+      });
       if (dup.length > 0) return jsonError(409, 'Another account already uses this email address.');
       patch.email = em;
     }
@@ -1060,39 +1144,38 @@ async function routeApi(context: CfContext): Promise<Response> {
     if (b.extraPermissions !== undefined) patch.extra_permissions = sanitizePermissions(b.extraPermissions);
     if (b.deniedPermissions !== undefined) patch.denied_permissions = sanitizePermissions(b.deniedPermissions);
 
-    const updated = await sbUpdate<DbAdminUser>(env, 'admin_users', `id=eq.${encodeURIComponent(target.id)}`, patch);
+    const updated = await d1Update<DbAdminUser>(env, 'admin_users', [{ column: 'id', op: 'eq', value: target.id }], patch);
     return jsonResponse({ ok: true, user: sanitizeUser(updated[0] || target) });
   }
 
   // Sessions & Activity Logs
   if (pathname === '/api/admin/sessions' && method === 'GET') {
     const canViewAll = userHasPermission(user, 'sessions.view');
-    const query = canViewAll
-      ? 'select=*&order=last_seen_at.desc&limit=100'
-      : `select=*&user_id=eq.${encodeURIComponent(user.id)}&order=last_seen_at.desc&limit=50`;
-    const rows = await sbSelect<DbAdminSession>(env, 'admin_sessions', query);
+    const rows = await d1Select<DbAdminSession>(env, 'admin_sessions', {
+      where: canViewAll ? undefined : [{ column: 'user_id', op: 'eq', value: user.id }],
+      orderBy: { column: 'last_seen_at', dir: 'DESC' },
+      limit: canViewAll ? 100 : 50,
+    });
     return jsonResponse({ ok: true, sessions: rows.map((s) => sanitizeSession(s, session.session_ref)) });
   }
 
   if (pathname === '/api/admin/login-activity' && method === 'GET') {
     const denied = requirePermissionResponse(user, 'audit.view');
     if (denied) return denied;
-    const rows = await sbSelect<Record<string, unknown>>(
-      env,
-      'admin_login_activity',
-      'select=*&order=timestamp_utc.desc&limit=100'
-    );
+    const rows = await d1Select<Record<string, unknown>>(env, 'admin_login_activity', {
+      orderBy: { column: 'timestamp_utc', dir: 'DESC' },
+      limit: 100,
+    });
     return jsonResponse({ ok: true, events: rows });
   }
 
   if (pathname === '/api/admin/audit-logs' && method === 'GET') {
     const denied = requirePermissionResponse(user, 'audit.view');
     if (denied) return denied;
-    const rows = await sbSelect<Record<string, unknown>>(
-      env,
-      'admin_audit_logs',
-      'select=*&order=sequence.desc&limit=150'
-    );
+    const rows = await d1Select<Record<string, unknown>>(env, 'admin_audit_logs', {
+      orderBy: { column: 'sequence', dir: 'DESC' },
+      limit: 150,
+    });
     return jsonResponse({ ok: true, logs: rows });
   }
 
@@ -1935,7 +2018,7 @@ async function routeApi(context: CfContext): Promise<Response> {
     }
     const data = buildBaselineCmsData();
     const meta = buildBaselineCmsMeta(user.email);
-    await sbUpsert(env, 'app_cms_state', { id: 1, data, meta, updated_at: meta.updatedAt }, 'id');
+    await d1Upsert(env, 'app_cms_state', { id: 1, data, meta, updated_at: meta.updatedAt }, 'id');
     return jsonResponse({ ok: true, state: buildAdminCmsPayload(data, meta), updatedAt: meta.updatedAt });
   }
 

@@ -18,5 +18,13 @@
       "pattern": "*.globalinfosofts.com/*",
       "zone_name": "globalinfosofts.com"
     }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "global-infosoft-db",
+      "database_id": "17c66d66-22aa-43d6-9696-7f956b5da731",
+      "migrations_dir": "migrations"
+    }
   ]
 }
