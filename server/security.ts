@@ -94,10 +94,6 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<AdminRole, AdminPermission[]> = {
     'payments.view',
     'payments.manage',
     'settings.manage',
-    'users.view',
-    'sessions.view',
-    'audit.view',
-    'security.view',
   ],
   manager: [
     'overview.view',
@@ -154,6 +150,7 @@ export function sanitizePermissionList(value: unknown): AdminPermission[] {
 export interface AdminUserRecord {
   id: string;
   name: string;
+  username?: string;
   email: string;
   role: AdminRole;
   extraPermissions: AdminPermission[];
@@ -347,16 +344,26 @@ export interface SecurityStore {
 
 export const DEFAULT_SECURITY_SETTINGS: SecuritySettingsRecord = {
   displayTimezone: 'Asia/Kolkata',
-  sessionIdleMinutes: 30,
-  sessionAbsoluteHours: 8,
-  reauthWindowMinutes: 10,
+  sessionIdleMinutes: 480,
+  sessionAbsoluteHours: 168,
+  reauthWindowMinutes: 60,
   maxFailedAttempts: 5,
-  lockoutMinutes: 15,
-  enforceMfaForAll: true,
+  lockoutMinutes: 10,
+  enforceMfaForAll: false,
   geoIpProvider: 'disabled',
   updatedAt: new Date().toISOString(),
   updatedBy: 'system',
 };
+
+export const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,39}$/;
+
+export function normalizeUsername(value: unknown): string {
+  return String(value || '').trim().toLowerCase().slice(0, 40);
+}
+
+export function isValidUsername(value: string): boolean {
+  return USERNAME_RE.test(value);
+}
 
 export function getEffectivePermissions(user: Pick<AdminUserRecord, 'role' | 'extraPermissions' | 'deniedPermissions'>): AdminPermission[] {
   if (user.role === 'super_admin') {
@@ -992,6 +999,8 @@ export class SecurityDataStore {
   private readonly filePath: string;
   private readonly dirPath: string;
   private cache: SecurityStore | null = null;
+  private cacheMtimeMs: number | null = null;
+  private cacheSize: number | null = null;
 
   constructor(dataDir?: string) {
     this.dirPath = dataDir || path.resolve(import.meta.dirname, '..', 'data');
@@ -999,9 +1008,26 @@ export class SecurityDataStore {
   }
 
   public load(): SecurityStore {
-    if (this.cache) return this.cache;
+    let stat: fs.Stats | null = null;
     try {
       if (fs.existsSync(this.filePath)) {
+        stat = fs.statSync(this.filePath);
+      }
+    } catch {
+      stat = null;
+    }
+
+    if (
+      this.cache &&
+      stat &&
+      this.cacheMtimeMs === stat.mtimeMs &&
+      this.cacheSize === stat.size
+    ) {
+      return this.cache;
+    }
+
+    try {
+      if (stat) {
         const parsed = JSON.parse(fs.readFileSync(this.filePath, 'utf8')) as Partial<SecurityStore>;
         this.cache = {
           version: 1,
@@ -1014,6 +1040,8 @@ export class SecurityDataStore {
           auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
           settings: { ...DEFAULT_SECURITY_SETTINGS, ...(parsed.settings || {}) },
         };
+        this.cacheMtimeMs = stat.mtimeMs;
+        this.cacheSize = stat.size;
         return this.cache;
       }
     } catch (err) {
@@ -1030,6 +1058,8 @@ export class SecurityDataStore {
       auditLogs: [],
       settings: { ...DEFAULT_SECURITY_SETTINGS },
     };
+    this.cacheMtimeMs = null;
+    this.cacheSize = null;
     return this.cache;
   }
 
@@ -1041,6 +1071,14 @@ export class SecurityDataStore {
     const tmpPath = `${this.filePath}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmpPath, JSON.stringify(store, null, 2), { encoding: 'utf8', mode: 0o600 });
     fs.renameSync(tmpPath, this.filePath);
+    try {
+      const stat = fs.statSync(this.filePath);
+      this.cacheMtimeMs = stat.mtimeMs;
+      this.cacheSize = stat.size;
+    } catch {
+      this.cacheMtimeMs = null;
+      this.cacheSize = null;
+    }
   }
 
   public appendLoginEvent(
@@ -1123,6 +1161,7 @@ export function sanitizeUserForClient(user: AdminUserRecord) {
   return {
     id: user.id,
     name: user.name,
+    username: user.username || user.email.split('@')[0],
     email: user.email,
     role: user.role,
     roleLabel: ROLE_LABELS[user.role],

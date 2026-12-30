@@ -20,6 +20,8 @@ import {
   hashRecoveryCode,
   isMasterKeyConfigured,
   isValidRole,
+  isValidUsername,
+  normalizeUsername,
   parseUserAgent,
   redactSensitiveData,
   resolveApproximateGeoLocation,
@@ -87,11 +89,65 @@ function constantTimeStrEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(ba, bb);
 }
 
+const SESSION_COOKIE_NAME = 'gi_admin_session';
+
+function parseCookieHeader(cookieHeader: string | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!cookieHeader) return out;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+function isHttpsRequest(req: Request): boolean {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  return req.secure || proto === 'https';
+}
+
+function setSessionCookie(res: Response, req: Request, token: string, expiresAtIso: string): void {
+  const maxAgeSec = Math.max(60, Math.floor((Date.parse(expiresAtIso) - Date.now()) / 1000));
+  const attrs = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${maxAgeSec}`,
+  ];
+  if (isHttpsRequest(req)) attrs.push('Secure');
+  res.setHeader('Set-Cookie', attrs.join('; '));
+}
+
+function clearSessionCookie(res: Response, req: Request): void {
+  const attrs = [
+    `${SESSION_COOKIE_NAME}=`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    'Max-Age=0',
+  ];
+  if (isHttpsRequest(req)) attrs.push('Secure');
+  res.setHeader('Set-Cookie', attrs.join('; '));
+}
+
 function extractBearerToken(req: Request): string | null {
   const header = String(req.headers.authorization || '').trim();
-  if (!header.toLowerCase().startsWith('bearer ')) return null;
-  const token = header.slice(7).trim();
-  return token.length >= 20 ? token : null;
+  if (header.toLowerCase().startsWith('bearer ')) {
+    const token = header.slice(7).trim();
+    if (token.length >= 20) return token;
+  }
+  const cookies = parseCookieHeader(req.headers.cookie);
+  const cookieToken = String(cookies[SESSION_COOKIE_NAME] || '').trim();
+  return cookieToken.length >= 20 ? cookieToken : null;
 }
 
 function isReauthFresh(session: AdminSessionRecord, windowMinutes: number): boolean {
@@ -162,7 +218,7 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
 
     const tokenHash = sha256Hex(token);
     const session = store.sessions.find((s) => constantTimeStrEqual(s.tokenHash, tokenHash));
-    if (!session || session.revokedAt || !session.mfaVerified) {
+    if (!session || session.revokedAt) {
       res.status(401).json({ ok: false, error: 'Session expired or revoked. Please sign in again.' });
       return;
     }
@@ -290,6 +346,7 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
     pruneExpiredArtifacts(store);
     res.json({
       ok: true,
+      simpleAuth: true,
       setupRequired: store.users.length === 0,
       defaultTimezone: store.settings.displayTimezone || 'Asia/Kolkata',
       geoIpProvider: store.settings.geoIpProvider,
@@ -300,7 +357,7 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
     });
   });
 
-  // One-time atomic Super Administrator first-run bootstrap
+  // One-time atomic Super Administrator first-run bootstrap (disabled once any user exists)
   router.post('/auth/bootstrap', async (req, res) => {
     const ip = getTrustedClientIp(req);
     if (!checkAuthIpLimit(ip, 15)) {
@@ -316,6 +373,7 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
 
     const name = String(req.body?.name || '').trim().slice(0, 120);
     const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 160);
+    const usernameInput = req.body?.username ? normalizeUsername(req.body.username) : normalizeUsername(email.split('@')[0]);
     const password = String(req.body?.password || '');
 
     if (name.length < 2) {
@@ -326,9 +384,12 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
       res.status(400).json({ ok: false, error: 'Please enter a valid administrator email address.' });
       return;
     }
-    const pwCheck = validateStrongPassword(password, email);
-    if (!pwCheck.ok) {
-      res.status(400).json({ ok: false, error: pwCheck.errors[0], errors: pwCheck.errors });
+    if (!isValidUsername(usernameInput)) {
+      res.status(400).json({ ok: false, error: 'User ID must be 3–40 characters (letters, numbers, dot, dash, underscore).' });
+      return;
+    }
+    if (password.length < 8) {
+      res.status(400).json({ ok: false, error: 'Password must be at least 8 characters long.' });
       return;
     }
 
@@ -338,6 +399,7 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
     const newUser: AdminUserRecord = {
       id: userId,
       name,
+      username: usernameInput,
       email,
       role: 'super_admin',
       extraPermissions: [],
@@ -350,38 +412,27 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
       emailVerifiedAt: nowIso,
       mfaEnabled: false,
       mfaEnrolledAt: null,
-      mfaForceEnrollment: true,
+      mfaForceEnrollment: false,
       mfaSecretEnc: null,
       mfaLastStep: null,
       mfaPendingSecretEnc: null,
       recoveryCodes: [],
       failedLoginAttempts: 0,
       lockedUntil: null,
-      lastLoginAt: null,
-      lastLoginIp: null,
+      lastLoginAt: nowIso,
+      lastLoginIp: ip,
       createdAt: nowIso,
       updatedAt: nowIso,
       createdBy: 'bootstrap',
     };
 
-    const challengeToken = generateOpaqueToken(32);
     const ua = parseUserAgent(req.headers['user-agent']);
     const geo = await resolveApproximateGeoLocation(ip, store.settings.geoIpProvider, req);
-
     store.users.push(newUser);
-    store.mfaChallenges.push({
-      challengeHash: sha256Hex(challengeToken),
-      userId: newUser.id,
-      mode: 'enroll',
-      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-      createdAt: nowIso,
-      ipAddress: ip,
-      userAgent: ua.sanitizedUa,
-      attempts: 0,
-    });
+    const { token, session } = await issueSession(store, newUser, req, true);
 
     securityStore.appendLoginEvent(store, {
-      eventType: 'account_activated',
+      eventType: 'login_success',
       userId: newUser.id,
       userName: newUser.name,
       userEmail: newUser.email,
@@ -393,9 +444,9 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
       os: ua.os,
       deviceType: ua.deviceType,
       userAgent: ua.sanitizedUa,
-      sessionRef: null,
-      status: 'info',
-      mfaStatus: 'required',
+      sessionRef: session.sessionRef,
+      status: 'success',
+      mfaStatus: 'not_applicable',
       failureReason: null,
     });
 
@@ -405,35 +456,38 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
       module: 'auth',
       targetType: 'admin_user',
       targetId: newUser.id,
-      summary: `Initial Super Administrator account created for ${newUser.email}. Mandatory MFA enrollment initiated.`,
-      afterState: { email: newUser.email, role: newUser.role, status: newUser.status },
+      summary: `Initial Master Super Administrator account created (${newUser.username} / ${newUser.email}).`,
+      afterState: { username: newUser.username, email: newUser.email, role: newUser.role, status: newUser.status },
       ipAddress: ip,
       approxLocation: geo.label,
       browser: `${ua.browserName} ${ua.browserVersion}`.trim(),
       os: ua.os,
       deviceType: ua.deviceType,
+      sessionRef: session.sessionRef,
       outcome: 'success',
     });
 
     securityStore.save(store);
+    setSessionCookie(res, req, token, session.expiresAt);
 
     res.status(201).json({
       ok: true,
-      nextStep: 'mfa_enroll',
-      challengeToken,
-      email: newUser.email,
+      token,
+      session: sanitizeSessionForClient(session, session.sessionRef),
+      user: sanitizeUserForClient(newUser),
+      displayTimezone: store.settings.displayTimezone || 'Asia/Kolkata',
     });
   });
 
-  // Step 1: Email + Password login (returns MFA challenge — NEVER full session before MFA!)
+  // Simple direct login: User ID / Email + Password -> Admin Dashboard (5 attempts / 10-min throttle, no MFA)
   router.post('/auth/login', async (req, res) => {
     const ip = getTrustedClientIp(req);
     const ua = parseUserAgent(req.headers['user-agent']);
 
-    if (!checkAuthIpLimit(ip, 25)) {
+    if (!checkAuthIpLimit(ip, 30, 10 * 60 * 1000)) {
       res.status(429).json({
         ok: false,
-        error: 'Too many authentication attempts from this network. Please wait before retrying.',
+        error: 'Too many login attempts from this network. Please wait 10 minutes before retrying.',
       });
       return;
     }
@@ -445,26 +499,33 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
       res.status(409).json({
         ok: false,
         setupRequired: true,
-        error: 'No administrator account exists yet. Complete first-run setup.',
+        error: 'No administrator account exists yet. Complete initial setup first.',
       });
       return;
     }
 
-    const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 160);
+    const identifier = String(req.body?.identifier || req.body?.username || req.body?.email || '')
+      .trim()
+      .toLowerCase()
+      .slice(0, 160);
     const password = String(req.body?.password || '');
     const geo = await resolveApproximateGeoLocation(ip, store.settings.geoIpProvider, req);
 
-    const genericError = 'Invalid email or password.';
-    const user = store.users.find((u) => u.email === email);
+    const genericError = 'Invalid User ID / Email or password.';
+    const user = store.users.find(
+      (u) =>
+        u.email.toLowerCase() === identifier ||
+        (u.username && u.username.toLowerCase() === identifier) ||
+        u.id.toLowerCase() === identifier
+    );
 
     if (!user) {
-      // Constant-ish delay to reduce user enumeration timing
       hashPassword('dummy-timing-equalizer-value');
       securityStore.appendLoginEvent(store, {
         eventType: 'login_failed',
         userId: null,
         userName: null,
-        userEmail: email || null,
+        userEmail: identifier || null,
         userRole: null,
         ipAddress: ip,
         geo,
@@ -483,30 +544,15 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
       return;
     }
 
+    const maxAttempts = 5;
+    const throttleMinutes = 10;
+
     if (user.lockedUntil && Date.parse(user.lockedUntil) > Date.now()) {
       const waitMin = Math.max(1, Math.ceil((Date.parse(user.lockedUntil) - Date.now()) / 60000));
-      securityStore.appendLoginEvent(store, {
-        eventType: 'suspicious_login',
-        userId: user.id,
-        userName: user.name,
-        userEmail: user.email,
-        userRole: user.role,
-        ipAddress: ip,
-        geo,
-        browserName: ua.browserName,
-        browserVersion: ua.browserVersion,
-        os: ua.os,
-        deviceType: ua.deviceType,
-        userAgent: ua.sanitizedUa,
-        sessionRef: null,
-        status: 'warning',
-        mfaStatus: 'pending',
-        failureReason: 'Attempt during active account lockout',
-      });
       securityStore.save(store);
-      res.status(423).json({
+      res.status(429).json({
         ok: false,
-        error: `Account temporarily locked due to repeated failed attempts. Retry in ${waitMin} minute(s).`,
+        error: `Too many failed attempts. Please wait ${waitMin} minute(s) before trying again.`,
       });
       return;
     }
@@ -531,18 +577,17 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
         failureReason: `Account status: ${user.status}`,
       });
       securityStore.save(store);
-      res.status(401).json({ ok: false, error: genericError });
+      res.status(403).json({ ok: false, error: 'This administrator account has been deactivated.' });
       return;
     }
 
     const passwordOk = verifyPassword(password, user.passwordSalt, user.passwordHash);
     if (!passwordOk) {
       user.failedLoginAttempts += 1;
-      const reachedLimit = user.failedLoginAttempts >= store.settings.maxFailedAttempts;
+      const reachedLimit = user.failedLoginAttempts >= maxAttempts;
       if (reachedLimit) {
-        user.lockedUntil = new Date(
-          Date.now() + store.settings.lockoutMinutes * 60 * 1000
-        ).toISOString();
+        user.lockedUntil = new Date(Date.now() + throttleMinutes * 60 * 1000).toISOString();
+        user.failedLoginAttempts = 0;
       }
       user.updatedAt = new Date().toISOString();
 
@@ -561,56 +606,58 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
         userAgent: ua.sanitizedUa,
         sessionRef: null,
         status: reachedLimit ? 'warning' : 'failed',
-        mfaStatus: 'pending',
+        mfaStatus: 'not_applicable',
         failureReason: reachedLimit
-          ? `Invalid password — lockout triggered (${user.failedLoginAttempts} attempts)`
-          : `Invalid password (attempt ${user.failedLoginAttempts}/${store.settings.maxFailedAttempts})`,
+          ? `Temporary ${throttleMinutes}-minute throttle after ${maxAttempts} failed attempts`
+          : `Invalid password (attempt ${user.failedLoginAttempts}/${maxAttempts})`,
       });
       securityStore.save(store);
 
-      // Progressive throttling hint
-      res.status(reachedLimit ? 423 : 401).json({
+      res.status(reachedLimit ? 429 : 401).json({
         ok: false,
         error: reachedLimit
-          ? `Too many failed attempts. Account locked for ${store.settings.lockoutMinutes} minutes.`
+          ? `Too many failed attempts. Login paused for ${throttleMinutes} minutes.`
           : genericError,
       });
       return;
     }
 
-    // Check whether existing encrypted MFA secret can still be decrypted
-    const needsEnrollment =
-      !user.mfaEnabled ||
-      user.mfaForceEnrollment ||
-      !user.mfaSecretEnc ||
-      decryptSecret(user.mfaSecretEnc) === null;
-
+    const nowIso = new Date().toISOString();
     user.failedLoginAttempts = 0;
     user.lockedUntil = null;
-    user.updatedAt = new Date().toISOString();
+    user.lastLoginAt = nowIso;
+    user.lastLoginIp = ip;
+    user.updatedAt = nowIso;
 
-    const challengeToken = generateOpaqueToken(32);
-    store.mfaChallenges.push({
-      challengeHash: sha256Hex(challengeToken),
+    const { token, session } = await issueSession(store, user, req, true);
+
+    securityStore.appendLoginEvent(store, {
+      eventType: 'login_success',
       userId: user.id,
-      mode: needsEnrollment ? 'enroll' : 'verify',
-      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
-      createdAt: new Date().toISOString(),
+      userName: user.name,
+      userEmail: user.email,
+      userRole: user.role,
       ipAddress: ip,
+      geo,
+      browserName: ua.browserName,
+      browserVersion: ua.browserVersion,
+      os: ua.os,
+      deviceType: ua.deviceType,
       userAgent: ua.sanitizedUa,
-      attempts: 0,
+      sessionRef: session.sessionRef,
+      status: 'success',
+      mfaStatus: 'not_applicable',
+      failureReason: null,
     });
     securityStore.save(store);
 
+    setSessionCookie(res, req, token, session.expiresAt);
     res.json({
       ok: true,
-      nextStep: needsEnrollment ? 'mfa_enroll' : 'mfa_verify',
-      challengeToken,
-      email: user.email,
-      mfaReenrollNotice:
-        user.mfaEnabled && needsEnrollment
-          ? 'Encryption key rotated or MFA reset requested — please re-enroll your authenticator app.'
-          : null,
+      token,
+      session: sanitizeSessionForClient(session, session.sessionRef),
+      user: sanitizeUserForClient(user),
+      displayTimezone: store.settings.displayTimezone || 'Asia/Kolkata',
     });
   });
 
@@ -984,7 +1031,7 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
       emailVerifiedAt: nowIso,
       mfaEnabled: false,
       mfaEnrolledAt: null,
-      mfaForceEnrollment: true,
+      mfaForceEnrollment: false,
       mfaSecretEnc: null,
       mfaLastStep: null,
       mfaPendingSecretEnc: null,
@@ -1177,7 +1224,7 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
     });
 
     securityStore.save(store);
-    res.json({ ok: true, message: 'Password updated. Please sign in with your new password and MFA code.' });
+    res.json({ ok: true, message: 'Password updated. Please sign in with your new password.' });
   });
 
   // ---------------------------------------------------------------------------
@@ -1221,7 +1268,81 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
       failureReason: null,
     });
     securityStore.save(store);
+    clearSessionCookie(res, req);
     res.json({ ok: true });
+  });
+
+  // Update own profile (Full Name, Master User ID, Email) — requires current password when changing ID/Email
+  router.patch('/auth/profile', requireAdminAuth, (req, res) => {
+    const store = securityStore.load();
+    const ctx = req.adminAuth!;
+
+    const name = req.body?.name !== undefined ? String(req.body.name).trim().slice(0, 120) : ctx.user.name;
+    const username = req.body?.username !== undefined
+      ? normalizeUsername(req.body.username)
+      : normalizeUsername(ctx.user.username || ctx.user.email.split('@')[0]);
+    const email = req.body?.email !== undefined
+      ? String(req.body.email).trim().toLowerCase().slice(0, 160)
+      : ctx.user.email;
+    const currentPassword = String(req.body?.currentPassword || '');
+
+    if (name.length < 2) {
+      res.status(400).json({ ok: false, error: 'Full name must be at least 2 characters.' });
+      return;
+    }
+    if (!isValidUsername(username)) {
+      res.status(400).json({ ok: false, error: 'User ID must be 3–40 characters (letters, numbers, dot, dash, underscore).' });
+      return;
+    }
+    if (!EMAIL_RE.test(email)) {
+      res.status(400).json({ ok: false, error: 'Enter a valid email address.' });
+      return;
+    }
+
+    const changingIdentity =
+      username !== normalizeUsername(ctx.user.username || ctx.user.email.split('@')[0]) ||
+      email !== ctx.user.email.toLowerCase();
+
+    if (changingIdentity && !verifyPassword(currentPassword, ctx.user.passwordSalt, ctx.user.passwordHash)) {
+      res.status(401).json({ ok: false, error: 'Enter your current password to change User ID or email.' });
+      return;
+    }
+
+    if (store.users.some((u) => u.id !== ctx.user.id && u.username && u.username.toLowerCase() === username)) {
+      res.status(409).json({ ok: false, error: 'That User ID is already in use.' });
+      return;
+    }
+    if (store.users.some((u) => u.id !== ctx.user.id && u.email.toLowerCase() === email)) {
+      res.status(409).json({ ok: false, error: 'That email address is already in use.' });
+      return;
+    }
+
+    const before = { name: ctx.user.name, username: ctx.user.username, email: ctx.user.email };
+    ctx.user.name = name;
+    ctx.user.username = username;
+    ctx.user.email = email;
+    ctx.user.updatedAt = new Date().toISOString();
+
+    securityStore.appendAuditLog(store, {
+      actor: ctx.user,
+      action: 'profile_updated',
+      module: 'auth',
+      targetType: 'admin_user',
+      targetId: ctx.user.id,
+      summary: `Updated own account details (${username} / ${email}).`,
+      beforeState: before,
+      afterState: { name, username, email },
+      ipAddress: ctx.ip,
+      approxLocation: ctx.session.geo.label,
+      browser: `${ctx.ua.browserName} ${ctx.ua.browserVersion}`.trim(),
+      os: ctx.ua.os,
+      deviceType: ctx.ua.deviceType,
+      sessionRef: ctx.session.sessionRef,
+      outcome: 'success',
+    });
+    securityStore.save(store);
+
+    res.json({ ok: true, user: sanitizeUserForClient(ctx.user) });
   });
 
   router.post('/auth/reauth', requireAdminAuth, (req, res) => {
@@ -1268,9 +1389,8 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
       res.status(401).json({ ok: false, error: 'Current password is incorrect.' });
       return;
     }
-    const pwCheck = validateStrongPassword(newPassword, ctx.user.email);
-    if (!pwCheck.ok) {
-      res.status(400).json({ ok: false, error: pwCheck.errors[0], errors: pwCheck.errors });
+    if (newPassword.length < 8) {
+      res.status(400).json({ ok: false, error: 'New password must be at least 8 characters long.' });
       return;
     }
 
@@ -1566,11 +1686,239 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
     }
   );
 
+  // Direct Create Admin User (Super Administrator only — no invite link or MFA required)
+  router.post(
+    '/users',
+    requireAdminAuth,
+    requirePermission('users.manage'),
+    (req, res) => {
+      const store = securityStore.load();
+      const ctx = req.adminAuth!;
+
+      const name = String(req.body?.name || '').trim().slice(0, 120);
+      const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 160);
+      const username = req.body?.username
+        ? normalizeUsername(req.body.username)
+        : normalizeUsername(email.split('@')[0]);
+      const password = String(req.body?.password || '');
+      const role = req.body?.role || 'admin';
+      const statusInput = req.body?.status === 'deactivated' ? 'deactivated' : 'active';
+      const extraPermissions = sanitizePermissionList(req.body?.extraPermissions);
+      const deniedPermissions = sanitizePermissionList(req.body?.deniedPermissions);
+
+      if (name.length < 2) {
+        res.status(400).json({ ok: false, error: 'Enter the user full name.' });
+        return;
+      }
+      if (!isValidUsername(username)) {
+        res.status(400).json({ ok: false, error: 'User ID must be 3–40 characters (letters, numbers, dot, dash, underscore).' });
+        return;
+      }
+      if (!EMAIL_RE.test(email)) {
+        res.status(400).json({ ok: false, error: 'Enter a valid email address.' });
+        return;
+      }
+      if (password.length < 8) {
+        res.status(400).json({ ok: false, error: 'Password must be at least 8 characters long.' });
+        return;
+      }
+      if (!isValidRole(role)) {
+        res.status(400).json({ ok: false, error: 'Select a valid administrator role.' });
+        return;
+      }
+      if (role === 'super_admin' && ctx.user.role !== 'super_admin') {
+        res.status(403).json({ ok: false, error: 'Only a Super Administrator can create another Super Administrator.' });
+        return;
+      }
+      if (store.users.some((u) => u.username && u.username.toLowerCase() === username)) {
+        res.status(409).json({ ok: false, error: 'An account with this User ID already exists.' });
+        return;
+      }
+      if (store.users.some((u) => u.email.toLowerCase() === email)) {
+        res.status(409).json({ ok: false, error: 'An account with this email already exists.' });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const { hash, salt, algo } = hashPassword(password);
+      const newUser: AdminUserRecord = {
+        id: generateId('USR'),
+        name,
+        username,
+        email,
+        role: role as AdminRole,
+        extraPermissions,
+        deniedPermissions,
+        status: statusInput,
+        passwordHash: hash,
+        passwordSalt: salt,
+        passwordAlgo: algo,
+        passwordChangedAt: nowIso,
+        emailVerifiedAt: nowIso,
+        mfaEnabled: false,
+        mfaEnrolledAt: null,
+        mfaForceEnrollment: false,
+        mfaSecretEnc: null,
+        mfaLastStep: null,
+        mfaPendingSecretEnc: null,
+        recoveryCodes: [],
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        lastLoginAt: null,
+        lastLoginIp: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        createdBy: ctx.user.email,
+      };
+      store.users.push(newUser);
+
+      securityStore.appendAuditLog(store, {
+        actor: ctx.user,
+        action: 'user_created',
+        module: 'users',
+        targetType: 'admin_user',
+        targetId: newUser.id,
+        summary: `Created admin account ${newUser.username} (${newUser.email}) as ${ROLE_LABELS[newUser.role]}.`,
+        afterState: { username: newUser.username, email: newUser.email, role: newUser.role, status: newUser.status },
+        ipAddress: ctx.ip,
+        approxLocation: ctx.session.geo.label,
+        browser: `${ctx.ua.browserName} ${ctx.ua.browserVersion}`.trim(),
+        os: ctx.ua.os,
+        deviceType: ctx.ua.deviceType,
+        sessionRef: ctx.session.sessionRef,
+        outcome: 'success',
+      });
+      securityStore.save(store);
+
+      res.status(201).json({ ok: true, user: sanitizeUserForClient(newUser) });
+    }
+  );
+
+  // Direct Reset Password for any authorized user (revokes their active sessions immediately)
+  router.post(
+    '/users/:id/reset-password',
+    requireAdminAuth,
+    requirePermission('users.manage'),
+    (req, res) => {
+      const store = securityStore.load();
+      const ctx = req.adminAuth!;
+      const target = store.users.find((u) => u.id === req.params.id);
+      if (!target) {
+        res.status(404).json({ ok: false, error: 'User not found.' });
+        return;
+      }
+      if (target.role === 'super_admin' && ctx.user.role !== 'super_admin') {
+        res.status(403).json({ ok: false, error: 'Only a Super Administrator can reset a Super Administrator password.' });
+        return;
+      }
+      const newPassword = String(req.body?.newPassword || '');
+      if (newPassword.length < 8) {
+        res.status(400).json({ ok: false, error: 'Password must be at least 8 characters long.' });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const { hash, salt, algo } = hashPassword(newPassword);
+      target.passwordHash = hash;
+      target.passwordSalt = salt;
+      target.passwordAlgo = algo;
+      target.passwordChangedAt = nowIso;
+      target.failedLoginAttempts = 0;
+      target.lockedUntil = null;
+      target.updatedAt = nowIso;
+
+      let revokedCount = 0;
+      for (const s of store.sessions) {
+        if (s.userId === target.id && s.sessionRef !== ctx.session.sessionRef && !s.revokedAt) {
+          s.revokedAt = nowIso;
+          s.revokeReason = `Password reset by ${ctx.user.email}`;
+          revokedCount += 1;
+        }
+      }
+
+      securityStore.appendAuditLog(store, {
+        actor: ctx.user,
+        action: 'password_reset_by_admin',
+        module: 'users',
+        targetType: 'admin_user',
+        targetId: target.id,
+        summary: `Reset password for ${target.username || target.email} and revoked ${revokedCount} active session(s).`,
+        ipAddress: ctx.ip,
+        approxLocation: ctx.session.geo.label,
+        browser: `${ctx.ua.browserName} ${ctx.ua.browserVersion}`.trim(),
+        os: ctx.ua.os,
+        deviceType: ctx.ua.deviceType,
+        sessionRef: ctx.session.sessionRef,
+        outcome: 'success',
+      });
+      securityStore.save(store);
+
+      res.json({ ok: true, revokedSessions: revokedCount });
+    }
+  );
+
+  // Permanently delete an admin user (revokes sessions, prevents deleting last active Super Admin)
+  router.delete(
+    '/users/:id',
+    requireAdminAuth,
+    requirePermission('users.manage'),
+    (req, res) => {
+      const store = securityStore.load();
+      const ctx = req.adminAuth!;
+      const idx = store.users.findIndex((u) => u.id === req.params.id);
+      if (idx === -1) {
+        res.status(404).json({ ok: false, error: 'User not found.' });
+        return;
+      }
+      const target = store.users[idx];
+      if (target.role === 'super_admin' && ctx.user.role !== 'super_admin') {
+        res.status(403).json({ ok: false, error: 'Only a Super Administrator can delete a Super Administrator.' });
+        return;
+      }
+      const activeSuperAdmins = store.users.filter((u) => u.role === 'super_admin' && u.status === 'active');
+      if (target.role === 'super_admin' && target.status === 'active' && activeSuperAdmins.length <= 1) {
+        res.status(400).json({ ok: false, error: 'Cannot delete the last active Super Administrator. Create and verify another Super Administrator first.' });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      for (const s of store.sessions) {
+        if (s.userId === target.id && !s.revokedAt) {
+          s.revokedAt = nowIso;
+          s.revokeReason = `Account deleted by ${ctx.user.email}`;
+        }
+      }
+      store.users.splice(idx, 1);
+
+      securityStore.appendAuditLog(store, {
+        actor: ctx.user,
+        action: 'user_deleted',
+        module: 'users',
+        targetType: 'admin_user',
+        targetId: target.id,
+        summary: `Deleted administrator account ${target.username || target.email}.`,
+        beforeState: { username: target.username, email: target.email, role: target.role },
+        ipAddress: ctx.ip,
+        approxLocation: ctx.session.geo.label,
+        browser: `${ctx.ua.browserName} ${ctx.ua.browserVersion}`.trim(),
+        os: ctx.ua.os,
+        deviceType: ctx.ua.deviceType,
+        sessionRef: ctx.session.sessionRef,
+        outcome: 'success',
+      });
+      securityStore.save(store);
+
+      if (target.id === ctx.user.id) {
+        clearSessionCookie(res, req);
+      }
+      res.json({ ok: true, deletedId: target.id });
+    }
+  );
+
   router.patch(
     '/users/:id',
     requireAdminAuth,
     requirePermission('users.manage'),
-    requireReauth,
     (req, res) => {
       const store = securityStore.load();
       const ctx = req.adminAuth!;
@@ -1586,6 +1934,8 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
 
       const before = {
         name: target.name,
+        username: target.username,
+        email: target.email,
         role: target.role,
         status: target.status,
         extraPermissions: target.extraPermissions,
@@ -1594,6 +1944,32 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
 
       if (typeof req.body?.name === 'string' && req.body.name.trim().length >= 2) {
         target.name = req.body.name.trim().slice(0, 120);
+      }
+
+      if (req.body?.username !== undefined) {
+        const nextUsername = normalizeUsername(req.body.username);
+        if (!isValidUsername(nextUsername)) {
+          res.status(400).json({ ok: false, error: 'User ID must be 3–40 characters (letters, numbers, dot, dash, underscore).' });
+          return;
+        }
+        if (store.users.some((u) => u.id !== target.id && u.username && u.username.toLowerCase() === nextUsername)) {
+          res.status(409).json({ ok: false, error: 'That User ID is already in use.' });
+          return;
+        }
+        target.username = nextUsername;
+      }
+
+      if (req.body?.email !== undefined) {
+        const nextEmail = String(req.body.email).trim().toLowerCase().slice(0, 160);
+        if (!EMAIL_RE.test(nextEmail)) {
+          res.status(400).json({ ok: false, error: 'Enter a valid email address.' });
+          return;
+        }
+        if (store.users.some((u) => u.id !== target.id && u.email.toLowerCase() === nextEmail)) {
+          res.status(409).json({ ok: false, error: 'That email address is already in use.' });
+          return;
+        }
+        target.email = nextEmail;
       }
 
       if (req.body?.role !== undefined) {

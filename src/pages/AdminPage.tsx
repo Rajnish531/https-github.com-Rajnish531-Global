@@ -37,7 +37,7 @@ import { BrandWatermark } from '../components/BrandWatermark';
 import { MediaManagerPanel } from '../components/MediaManagerPanel';
 import { RichTextEditor } from '../components/RichTextEditor';
 import { SafeImage } from '../components/SafeImage';
-import { AdminSecurityPanel } from '../components/admin/AdminSecurityPanel';
+import { AdminManagementPanel } from '../components/admin/AdminManagementPanel';
 import { AiStudioPanel } from '../components/admin/AiStudioPanel';
 import { CareersAdminPanel } from '../components/admin/CareersAdminPanel';
 import { PaymentGatewayPanel } from '../components/admin/PaymentGatewayPanel';
@@ -86,7 +86,7 @@ const SIDEBAR_ITEMS: {
   requiredPermission?: AdminPermission;
 }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, requiredPermission: 'overview.view' },
-  { id: 'security', label: 'Security & Audit', icon: ShieldCheck },
+  { id: 'security', label: 'Admin Management', icon: ShieldCheck },
   { id: 'editor', label: 'Visual Page Editor', icon: SlidersHorizontal, requiredPermission: 'content.edit' },
   { id: 'media', label: 'Media & Images', icon: ImageIcon, requiredPermission: 'content.media' },
   { id: 'ai', label: 'AI Content Studio', icon: Sparkles, requiredPermission: 'content.ai' },
@@ -1073,7 +1073,7 @@ export const AdminPage: React.FC = () => {
             )}
 
             {/* ENTERPRISE SECURITY, USERS, LOGIN TRACKING & AUDIT LOGS */}
-            {hasActiveSectionAccess && section === 'security' && <AdminSecurityPanel />}
+            {hasActiveSectionAccess && section === 'security' && <AdminManagementPanel />}
 
             {/* VISUAL PAGE EDITOR & HOME SECTION CONTROL */}
             {hasActiveSectionAccess && section === 'editor' && <VisualPageEditorPanel />}
@@ -2816,13 +2816,12 @@ export const AdminPage: React.FC = () => {
                   <div className="bg-white border border-light-outline-variant/70 rounded-[8px] p-6 space-y-4">
                     <div className="flex items-center gap-2">
                       <KeyRound className="w-4 h-4 text-light-secondary" />
-                      <h3 className="text-sm font-bold text-light-primary">Admin Security &amp; MFA</h3>
+                      <h3 className="text-sm font-bold text-light-primary">Admin Account &amp; Access</h3>
                     </div>
                     <p className="text-xs text-light-on-surface-variant leading-relaxed">
-                      Signed in as <strong className="text-light-primary">{adminEmail}</strong> (
-                      {adminUser?.roleLabel || 'Administrator'}). Password changes, MFA recovery
-                      codes, active sessions, user permissions, and audit trails are managed in the
-                      centralized Security &amp; Audit console.
+                      Signed in as <strong className="text-light-primary">{adminUser?.username || adminEmail}</strong> (
+                      {adminUser?.roleLabel || 'Administrator'}). Update your Master User ID, email,
+                      password, and authorized admin accounts inside Admin Management.
                     </p>
                     <button
                       type="button"
@@ -2830,7 +2829,7 @@ export const AdminPage: React.FC = () => {
                       className="w-full py-2.5 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container inline-flex items-center justify-center gap-1.5"
                     >
                       <ShieldCheck className="w-3.5 h-3.5" />
-                      Open Security &amp; Audit Console
+                      Open Admin Management
                     </button>
                     <button
                       type="button"

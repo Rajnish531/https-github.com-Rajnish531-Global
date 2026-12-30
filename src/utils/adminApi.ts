@@ -39,6 +39,7 @@ export type AdminPermission =
 export interface AdminUserView {
   id: string;
   name: string;
+  username?: string;
   email: string;
   role: AdminRole;
   roleLabel: string;
@@ -246,11 +247,13 @@ export async function adminFetch<T>(
   }
   if (inMemoryToken) {
     headers.set('Authorization', `Bearer ${inMemoryToken}`);
-  } else if (requireAuth) {
-    throw new ApiError('Authentication required.', 401);
   }
 
-  const res = await fetch(`/api/admin${path}`, { ...options, headers });
+  const res = await fetch(`/api/admin${path}`, {
+    ...options,
+    headers,
+    credentials: 'same-origin',
+  });
   const contentType = res.headers.get('content-type') || '';
   if (!res.ok) {
     const data = contentType.includes('application/json')
@@ -340,20 +343,40 @@ export async function logAdminActionClient(payload: {
 
 export const adminApi = {
   getAuthStatus: () => adminFetch<AuthStatusResponse>('/auth/status', { method: 'GET' }, false),
-  bootstrap: (name: string, email: string, password: string) =>
-    adminFetch<{ ok: boolean; nextStep: 'mfa_enroll'; challengeToken: string; email: string }>(
-      '/auth/bootstrap',
-      { method: 'POST', body: JSON.stringify({ name, email, password }) },
-      false
-    ),
-  login: (email: string, password: string) =>
+  bootstrap: (name: string, email: string, password: string, username?: string) =>
     adminFetch<{
       ok: boolean;
-      nextStep: 'mfa_enroll' | 'mfa_verify';
-      challengeToken: string;
-      email: string;
-      mfaReenrollNotice?: string | null;
-    }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }, false),
+      token: string;
+      session: AdminSessionView;
+      user: AdminUserView;
+      displayTimezone: string;
+    }>(
+      '/auth/bootstrap',
+      { method: 'POST', body: JSON.stringify({ name, username, email, password }) },
+      false
+    ),
+  login: (identifier: string, password: string) =>
+    adminFetch<{
+      ok: boolean;
+      token: string;
+      session: AdminSessionView;
+      user: AdminUserView;
+      displayTimezone: string;
+    }>(
+      '/auth/login',
+      { method: 'POST', body: JSON.stringify({ identifier, email: identifier, password }) },
+      false
+    ),
+  updateProfile: (payload: {
+    name?: string;
+    username?: string;
+    email?: string;
+    currentPassword?: string;
+  }) =>
+    adminFetch<{ ok: boolean; user: AdminUserView }>('/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   mfaEnrollBegin: (challengeToken: string) =>
     adminFetch<{
       ok: boolean;
@@ -449,19 +472,45 @@ export const adminApi = {
     }>('/users/invite', { method: 'POST', body: JSON.stringify(payload) }),
   revokeInvitation: (id: string) =>
     adminFetch<{ ok: boolean }>(`/invitations/${encodeURIComponent(id)}/revoke`, { method: 'POST' }),
+  createUser: (payload: {
+    name: string;
+    username: string;
+    email: string;
+    password: string;
+    role: AdminRole;
+    status?: 'active' | 'deactivated';
+    extraPermissions?: AdminPermission[];
+    deniedPermissions?: AdminPermission[];
+  }) =>
+    adminFetch<{ ok: boolean; user: AdminUserView }>('/users', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   updateUser: (
     id: string,
     payload: Partial<{
       name: string;
+      username: string;
+      email: string;
       role: AdminRole;
       status: 'active' | 'suspended' | 'deactivated';
       extraPermissions: AdminPermission[];
       deniedPermissions: AdminPermission[];
     }>
-  ) => adminFetch<{ ok: boolean; user: AdminUserView }>(`/users/${encodeURIComponent(id)}`, {
-    method: 'PATCH',
-    body: JSON.stringify(payload),
-  }),
+  ) =>
+    adminFetch<{ ok: boolean; user: AdminUserView }>(`/users/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  resetUserPassword: (id: string, newPassword: string) =>
+    adminFetch<{ ok: boolean; revokedSessions: number }>(
+      `/users/${encodeURIComponent(id)}/reset-password`,
+      { method: 'POST', body: JSON.stringify({ newPassword }) }
+    ),
+  deleteUser: (id: string) =>
+    adminFetch<{ ok: boolean; deletedId: string }>(`/users/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
   forcePasswordReset: (id: string) =>
     adminFetch<{ ok: boolean; resetPath: string; note: string }>(
       `/users/${encodeURIComponent(id)}/force-password-reset`,

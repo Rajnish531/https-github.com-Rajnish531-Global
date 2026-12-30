@@ -164,8 +164,6 @@ async function cmsFetch<T>(
   const token = getAdminToken();
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
-  } else if (requireAuth) {
-    throw new CmsApiError('Your admin session has expired. Please sign in again.', 401, 'AUTH_REQUIRED');
   }
 
   let res: Response;
@@ -173,6 +171,7 @@ async function cmsFetch<T>(
     res = await fetch(url, {
       ...options,
       headers,
+      credentials: 'same-origin',
       cache: 'no-store',
     });
   } catch {

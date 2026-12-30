@@ -35,6 +35,7 @@ async function postJson<T>(url: string, body: Record<string, unknown>): Promise<
   const res = await fetch(url, {
     method: 'POST',
     headers,
+    credentials: 'same-origin',
     body: JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };

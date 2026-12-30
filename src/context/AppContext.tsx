@@ -400,6 +400,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void loadPublicState();
   }, [loadPublicState]);
 
+  // Restore active admin session on browser refresh via HttpOnly cookie
+  useEffect(() => {
+    let active = true;
+    adminApi
+      .me()
+      .then((res) => {
+        if (!active || !res?.ok || !res.user) return;
+        setAdminUser(res.user);
+        setAdminSessionRef(res.session?.sessionRef || null);
+      })
+      .catch(() => {
+        // Not signed in — stay on public view without showing an error
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Re-fetch authoritative state whenever an admin signs in or signs out
   useEffect(() => {
     if (adminUser) {
@@ -467,7 +485,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setAdminSession = useCallback(
     (payload: { token: string; user: AdminUserView; sessionRef: string | null }) => {
-      setAdminToken(payload.token);
+      if (payload.token) {
+        setAdminToken(payload.token);
+      }
       setAdminUser(payload.user);
       setAdminSessionRef(payload.sessionRef);
     },
