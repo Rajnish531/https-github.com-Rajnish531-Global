@@ -24,9 +24,15 @@ import {
   INITIAL_PORTFOLIO,
   INITIAL_TICKETS,
 } from '../src/data/siteData.ts';
+import {
+  formatPublicDisplayName,
+  getPublicVerificationBadge,
+  normalizeCustomerTypeLabel,
+} from '../src/data/feedbackOptions.ts';
 import type {
   BlogArticle,
   EnquiryItem,
+  FeedbackSettings,
   HomeSectionConfig,
   JobApplication,
   JobOpening,
@@ -37,9 +43,11 @@ import type {
   PaymentGatewayConfig,
   PaymentRecord,
   PortfolioItem,
+  PublicTestimonialItem,
   SeoSettings,
   SiteSettings,
   SupportTicket,
+  TestimonialItem,
 } from '../src/types.ts';
 
 export type CmsCollectionKey =
@@ -57,7 +65,9 @@ export type CmsCollectionKey =
   | 'enquiries'
   | 'tickets'
   | 'jobOpenings'
-  | 'jobApplications';
+  | 'jobApplications'
+  | 'testimonials'
+  | 'feedbackSettings';
 
 export interface CmsRevisionEntry {
   id: string;
@@ -86,6 +96,8 @@ export interface CmsPersistedData {
   tickets: SupportTicket[];
   jobOpenings: JobOpening[];
   jobApplications: JobApplication[];
+  testimonials: TestimonialItem[];
+  feedbackSettings: FeedbackSettings;
 }
 
 export interface CmsStoreFile extends CmsPersistedData {
@@ -139,6 +151,8 @@ const ALL_COLLECTION_KEYS: CmsCollectionKey[] = [
   'tickets',
   'jobOpenings',
   'jobApplications',
+  'testimonials',
+  'feedbackSettings',
 ];
 
 const MIME_TO_EXT: Record<string, string> = {
@@ -273,8 +287,13 @@ function buildInitialStore(): CmsStoreFile {
     tickets: clone(INITIAL_TICKETS),
     jobOpenings: clone(INITIAL_JOB_OPENINGS),
     jobApplications: [],
+    // Strictly empty on seed — never publish fabricated testimonials or identities
+    testimonials: [],
+    feedbackSettings: {
+      allowAnonymous: true,
+    },
     meta: {
-      schemaVersion: 1,
+      schemaVersion: 2,
       versions,
       updatedAt: ts,
       updatedBy,
@@ -354,8 +373,15 @@ export class CmsDataStore {
         tickets: Array.isArray(raw.tickets) ? raw.tickets : base.tickets,
         jobOpenings: Array.isArray(raw.jobOpenings) ? raw.jobOpenings : base.jobOpenings,
         jobApplications: Array.isArray(raw.jobApplications) ? raw.jobApplications : [],
+        testimonials: Array.isArray(raw.testimonials) ? raw.testimonials : [],
+        feedbackSettings: {
+          allowAnonymous:
+            typeof raw.feedbackSettings?.allowAnonymous === 'boolean'
+              ? raw.feedbackSettings.allowAnonymous
+              : true,
+        },
         meta: {
-          schemaVersion: raw.meta?.schemaVersion || 1,
+          schemaVersion: Math.max(raw.meta?.schemaVersion || 1, 2),
           versions: { ...base.meta.versions, ...(raw.meta?.versions || {}) },
           updatedAt: raw.meta?.updatedAt || base.meta.updatedAt,
           updatedBy: { ...base.meta.updatedBy, ...(raw.meta?.updatedBy || {}) },
@@ -369,10 +395,12 @@ export class CmsDataStore {
       writeFileAtomic(this.storePath, JSON.stringify(loaded, null, 2), 0o600);
     }
 
-    // Ensure 'careers' page entry exists even on upgraded stores
-    if (!loaded.pages.some((p) => p.id === 'careers')) {
-      const careersSeed = INITIAL_PAGES.find((p) => p.id === 'careers');
-      if (careersSeed) loaded.pages.push(clone(careersSeed));
+    // Ensure 'careers' and 'feedback' page entries exist even on upgraded stores
+    for (const requiredId of ['careers', 'feedback'] as PageRoute[]) {
+      if (!loaded.pages.some((p) => p.id === requiredId)) {
+        const seed = INITIAL_PAGES.find((p) => p.id === requiredId);
+        if (seed) loaded.pages.push(clone(seed));
+      }
     }
 
     // Ensure any newly introduced home sections exist while preserving saved order & visibility
@@ -575,6 +603,46 @@ export class CmsDataStore {
       jobOpenings: clone(this.state.jobOpenings.filter((j) => j.active)),
       mediaLibrary: clone(this.state.mediaLibrary),
       paymentGateway: clone(this.state.paymentGateway),
+      // Strictly expose only Approved + Consented testimonials with private fields stripped
+      testimonials: this.state.testimonials
+        .filter((t) => t.status === 'Approved' && t.publicationConsent === true)
+        .map((t): PublicTestimonialItem => {
+          const isAnonymous = t.displayPreference === 'anonymous';
+          const badge = getPublicVerificationBadge(t.displayPreference, t.verificationStatus);
+          const roleLabel =
+            !isAnonymous && t.designation?.trim()
+              ? t.designation.trim()
+              : normalizeCustomerTypeLabel(t.customerType);
+          const contextParts = [
+            t.contextDetails?.primaryValue?.trim(),
+            t.contextDetails?.secondaryValue?.trim(),
+          ].filter(Boolean);
+          return {
+            id: t.id,
+            displayName: formatPublicDisplayName(
+              t.customerName,
+              t.displayPreference,
+              t.publicDisplayName
+            ),
+            isAnonymous,
+            customerType: t.customerType,
+            roleLabel,
+            designation: !isAnonymous && t.designation?.trim() ? t.designation.trim() : undefined,
+            companyName: !isAnonymous && t.companyName?.trim() ? t.companyName.trim() : undefined,
+            country: t.country,
+            city: t.city?.trim() || undefined,
+            profilePhotoUrl: !isAnonymous && t.profilePhotoUrl ? t.profilePhotoUrl : undefined,
+            serviceCategory: t.serviceCategory,
+            serviceReceived: t.serviceReceived,
+            contextSummary: contextParts.length > 0 ? contextParts.join(' · ') : undefined,
+            rating: t.rating,
+            message: t.message,
+            verificationBadge: badge.show ? badge.label : undefined,
+            featured: Boolean(t.featured),
+            submittedAt: t.submittedAt,
+          };
+        }),
+      feedbackSettings: clone(this.state.feedbackSettings),
       versions: {
         settings: this.state.meta.versions.settings,
         seo: this.state.meta.versions.seo,
@@ -586,6 +654,8 @@ export class CmsDataStore {
         jobOpenings: this.state.meta.versions.jobOpenings,
         mediaLibrary: this.state.meta.versions.mediaLibrary,
         paymentGateway: this.state.meta.versions.paymentGateway,
+        testimonials: this.state.meta.versions.testimonials,
+        feedbackSettings: this.state.meta.versions.feedbackSettings,
       },
       updatedAt: this.state.meta.updatedAt,
     };
@@ -607,6 +677,7 @@ export class CmsDataStore {
     payments: boolean;
     careers: boolean;
     articlesDrafts: boolean;
+    testimonials?: boolean;
   }) {
     return {
       ok: true,
@@ -641,6 +712,8 @@ export class CmsDataStore {
             }))
           )
         : [],
+      testimonials: perms.testimonials !== false ? clone(this.state.testimonials) : [],
+      feedbackSettings: clone(this.state.feedbackSettings),
       versions: clone(this.state.meta.versions),
       updatedBy: clone(this.state.meta.updatedBy),
       updatedAt: this.state.meta.updatedAt,
@@ -719,6 +792,7 @@ export class CmsDataStore {
       this.state.mediaLibrary.some((m) => m.url === url) ||
       this.state.portfolio.some((p) => p.image === url) ||
       this.state.articles.some((a) => a.image === url || (a.contentHtml || '').includes(url)) ||
+      this.state.testimonials.some((t) => t.profilePhotoUrl === url) ||
       Object.values(this.state.pageOverrides).some((o) => o?.heroImage === url);
     if (isReferenced) return;
 

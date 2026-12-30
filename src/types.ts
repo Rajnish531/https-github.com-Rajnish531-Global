@@ -10,6 +10,7 @@ export type PageRoute =
   | 'support'
   | 'payments'
   | 'careers'
+  | 'feedback'
   | 'admin'
   | 'website-development'
   | 'custom-software-development'
@@ -230,3 +231,118 @@ export interface JobApplication {
   status: ApplicationStatus;
   submittedAt: string;
 }
+
+export type CustomerType =
+  | 'Individual / Personal Customer'
+  | 'Homemaker'
+  | 'Student'
+  | 'Freelancer'
+  | 'Working Professional'
+  | 'Business Owner'
+  | 'Company Representative'
+  | 'Startup Founder'
+  | 'Other';
+
+export type DisplayNamePreference =
+  | 'full_name'
+  | 'first_name'
+  | 'first_name_initial'
+  | 'anonymous';
+
+export type FeedbackServiceCategory =
+  | 'Technical Support'
+  | 'Website Development'
+  | 'Business Software'
+  | 'Mobile Apps'
+  | 'Digital Marketing & SEO'
+  | 'Other Service';
+
+export type TestimonialStatus =
+  | 'Pending Review'
+  | 'Approved'
+  | 'Rejected'
+  | 'Archived';
+
+export type TestimonialVerificationStatus =
+  | 'Unverified'
+  | 'Email Verified'
+  | 'Invoice / Ticket Verified'
+  | 'Admin Verified';
+
+export interface TestimonialContextDetails {
+  primaryLabel?: string;
+  primaryValue?: string;
+  secondaryLabel?: string;
+  secondaryValue?: string;
+}
+
+export interface TestimonialItem {
+  id: string;
+  /** Required private name used for verification & moderation (never exposed publicly when masked/anonymous) */
+  customerName: string;
+  /** Optional custom public display name override */
+  publicDisplayName?: string;
+  /** How identity appears publicly */
+  displayPreference: DisplayNamePreference;
+  /** Required customer classification */
+  customerType: CustomerType;
+  /** Strictly optional designation or profession */
+  designation?: string;
+  /** Strictly optional company or organization name */
+  companyName?: string;
+  /** Required country */
+  country: string;
+  /** Optional city */
+  city?: string;
+  /** ALWAYS private — never included in public API responses */
+  email: string;
+  /** Optional persistent profile photo URL (/uploads/...) */
+  profilePhotoUrl?: string;
+  /** Service category & specific service received */
+  serviceCategory: FeedbackServiceCategory;
+  serviceReceived: string;
+  /** Adaptive service-specific context details */
+  contextDetails?: TestimonialContextDetails;
+  /** 1..5 integer star rating */
+  rating: number;
+  /** Review text (plain text, sanitized) */
+  message: string;
+  /** Explicit publication consent recorded separately from verification */
+  publicationConsent: boolean;
+  consentTimestamp?: string;
+  /** Verification & moderation workflow */
+  verificationStatus: TestimonialVerificationStatus;
+  status: TestimonialStatus;
+  featured?: boolean;
+  adminNotes?: string;
+  submittedAt: string;
+  moderatedAt?: string;
+  moderatedBy?: string;
+}
+
+/** Strict public projection — NEVER includes private email, adminNotes, or unmasked name */
+export interface PublicTestimonialItem {
+  id: string;
+  displayName: string;
+  isAnonymous: boolean;
+  customerType: CustomerType;
+  roleLabel: string;
+  designation?: string;
+  companyName?: string;
+  country: string;
+  city?: string;
+  profilePhotoUrl?: string;
+  serviceCategory: FeedbackServiceCategory;
+  serviceReceived: string;
+  contextSummary?: string;
+  rating: number;
+  message: string;
+  verificationBadge?: string;
+  featured?: boolean;
+  submittedAt: string;
+}
+
+export interface FeedbackSettings {
+  allowAnonymous: boolean;
+}
+

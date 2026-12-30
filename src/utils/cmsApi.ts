@@ -7,7 +7,11 @@
 import type {
   ApplicationStatus,
   BlogArticle,
+  CustomerType,
+  DisplayNamePreference,
   EnquiryItem,
+  FeedbackServiceCategory,
+  FeedbackSettings,
   HomeSectionConfig,
   JobApplication,
   JobOpening,
@@ -19,9 +23,13 @@ import type {
   PaymentRecord,
   PaymentStatus,
   PortfolioItem,
+  PublicTestimonialItem,
   SeoSettings,
   SiteSettings,
   SupportTicket,
+  TestimonialContextDetails,
+  TestimonialItem,
+  TestimonialStatus,
 } from '../types';
 import { ApiError, getAdminToken } from './adminApi';
 
@@ -40,7 +48,9 @@ export type CmsCollectionKey =
   | 'enquiries'
   | 'tickets'
   | 'jobOpenings'
-  | 'jobApplications';
+  | 'jobApplications'
+  | 'testimonials'
+  | 'feedbackSettings';
 
 export type CmsVersions = Partial<Record<CmsCollectionKey, number>>;
 
@@ -67,17 +77,48 @@ export interface PublicCmsResponse {
   jobOpenings: JobOpening[];
   mediaLibrary: MediaAsset[];
   paymentGateway: PaymentGatewayConfig;
+  testimonials?: PublicTestimonialItem[];
+  feedbackSettings?: FeedbackSettings;
   versions: CmsVersions;
   updatedAt: string;
 }
 
-export interface AdminCmsStateResponse extends PublicCmsResponse {
+export interface AdminCmsStateResponse extends Omit<PublicCmsResponse, 'testimonials'> {
+  testimonials: TestimonialItem[];
+  feedbackSettings: FeedbackSettings;
   payments: PaymentRecord[];
   subscribers: string[];
   enquiries: EnquiryItem[];
   tickets: SupportTicket[];
   jobApplications: JobApplication[];
   updatedBy: Partial<Record<CmsCollectionKey, string>>;
+}
+
+export interface FeedbackSubmissionPayload {
+  customerName: string;
+  publicDisplayName?: string;
+  displayPreference: DisplayNamePreference;
+  customerType: CustomerType;
+  designation?: string;
+  companyName?: string;
+  country: string;
+  city?: string;
+  email: string;
+  profilePhotoDataUrl?: string;
+  serviceCategory: FeedbackServiceCategory;
+  serviceReceived: string;
+  contextDetails?: TestimonialContextDetails;
+  rating: number;
+  message: string;
+  publicationConsent: boolean;
+}
+
+export interface FeedbackSubmissionReceipt {
+  id: string;
+  status: TestimonialStatus;
+  displayPreview: string;
+  publicationConsent: boolean;
+  submittedAt: string;
 }
 
 export interface CmsMutationResponse<T> {
@@ -427,6 +468,31 @@ export const cmsApi = {
   deleteApplication: (id: string) =>
     cmsFetch<{ ok: boolean; id: string; version: number; updatedAt: string }>(
       `/api/admin/cms/careers/applications/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+      true
+    ),
+  // Client Feedback & Testimonials
+  submitFeedback: (payload: FeedbackSubmissionPayload) =>
+    cmsFetch<{ ok: boolean; data: FeedbackSubmissionReceipt; version: number }>(
+      '/api/cms/feedback',
+      { method: 'POST', body: JSON.stringify(payload) },
+      false
+    ),
+  updateFeedbackSettings: (data: FeedbackSettings, expectedVersion?: number) =>
+    cmsFetch<CmsMutationResponse<FeedbackSettings>>(
+      '/api/admin/cms/feedback-settings',
+      { method: 'PUT', body: JSON.stringify({ data, expectedVersion }) },
+      true
+    ),
+  updateTestimonial: (id: string, data: Partial<TestimonialItem>, expectedVersion?: number) =>
+    cmsFetch<CmsMutationResponse<TestimonialItem>>(
+      `/api/admin/cms/testimonials/${encodeURIComponent(id)}`,
+      { method: 'PUT', body: JSON.stringify({ data, expectedVersion }) },
+      true
+    ),
+  deleteTestimonial: (id: string) =>
+    cmsFetch<{ ok: boolean; id: string; version: number; updatedAt: string }>(
+      `/api/admin/cms/testimonials/${encodeURIComponent(id)}`,
       { method: 'DELETE' },
       true
     ),

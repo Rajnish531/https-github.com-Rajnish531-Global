@@ -18,6 +18,7 @@ import type {
   ApplicationStatus,
   BlogArticle,
   EnquiryItem,
+  FeedbackSettings,
   HomeSectionConfig,
   HomeSectionId,
   JobApplication,
@@ -30,9 +31,11 @@ import type {
   PaymentRecord,
   PaymentStatus,
   PortfolioItem,
+  PublicTestimonialItem,
   SeoSettings,
   SiteSettings,
   SupportTicket,
+  TestimonialItem,
 } from '../types';
 import {
   adminApi,
@@ -45,6 +48,8 @@ import {
   cmsApi,
   type CmsCollectionKey,
   type CmsVersions,
+  type FeedbackSubmissionPayload,
+  type FeedbackSubmissionReceipt,
 } from '../utils/cmsApi';
 
 const LEGACY_STORAGE_KEY = 'global_infosoft_state_v2';
@@ -65,6 +70,9 @@ interface PersistedState {
   paymentGateway: PaymentGatewayConfig;
   jobOpenings: JobOpening[];
   jobApplications: JobApplication[];
+  publicTestimonials: PublicTestimonialItem[];
+  testimonials: TestimonialItem[];
+  feedbackSettings: FeedbackSettings;
 }
 
 function buildBaselineState(): PersistedState {
@@ -84,6 +92,9 @@ function buildBaselineState(): PersistedState {
     paymentGateway: DEFAULT_PAYMENT_GATEWAY,
     jobOpenings: INITIAL_JOB_OPENINGS,
     jobApplications: [],
+    publicTestimonials: [],
+    testimonials: [],
+    feedbackSettings: { allowAnonymous: true },
   };
 }
 
@@ -99,6 +110,7 @@ const VALID_ROUTES: PageRoute[] = [
   'support',
   'payments',
   'careers',
+  'feedback',
   'admin',
   'website-development',
   'custom-software-development',
@@ -229,6 +241,14 @@ interface AppContextValue {
   addJobApplication: (app: Omit<JobApplication, 'id' | 'status' | 'submittedAt'>) => Promise<{ id: string; jobTitle: string; status: ApplicationStatus; submittedAt: string }>;
   updateApplicationStatus: (id: string, status: ApplicationStatus) => Promise<JobApplication>;
   deleteJobApplication: (id: string) => Promise<void>;
+  // Client Feedback & Testimonials
+  publicTestimonials: PublicTestimonialItem[];
+  testimonials: TestimonialItem[];
+  feedbackSettings: FeedbackSettings;
+  submitFeedback: (payload: FeedbackSubmissionPayload) => Promise<FeedbackSubmissionReceipt>;
+  updateFeedbackSettings: (next: FeedbackSettings) => Promise<FeedbackSettings>;
+  updateTestimonial: (id: string, patch: Partial<TestimonialItem>) => Promise<TestimonialItem>;
+  deleteTestimonial: (id: string) => Promise<void>;
   // Data reset
   resetDemoData: () => Promise<void>;
 }
@@ -278,6 +298,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         mediaLibrary: data.mediaLibrary,
         paymentGateway: data.paymentGateway,
         jobOpenings: data.jobOpenings,
+        publicTestimonials: data.testimonials || [],
+        feedbackSettings: data.feedbackSettings || { allowAnonymous: true },
       }));
       setCmsVersions((prev) => ({ ...prev, ...data.versions }));
       setCmsUpdatedAt(data.updatedAt);
@@ -298,7 +320,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCmsSyncError(null);
     try {
       const data = await cmsApi.getAdminState();
-      setState({
+      setState((prev) => ({
+        ...prev,
         settings: data.settings,
         seo: data.seo,
         pageOverrides: data.pageOverrides || {},
@@ -314,7 +337,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         tickets: data.tickets,
         jobOpenings: data.jobOpenings,
         jobApplications: data.jobApplications,
-      });
+        testimonials: data.testimonials || [],
+        feedbackSettings: data.feedbackSettings || { allowAnonymous: true },
+      }));
       setCmsVersions(data.versions || {});
       setCmsUpdatedAt(data.updatedAt);
       setCmsLoaded(true);
@@ -965,10 +990,59 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       tickets: s.tickets,
       jobOpenings: s.jobOpenings,
       jobApplications: s.jobApplications,
+      publicTestimonials: [],
+      testimonials: s.testimonials || [],
+      feedbackSettings: s.feedbackSettings || { allowAnonymous: true },
     });
     setCmsVersions(s.versions || {});
     setCmsUpdatedAt(res.updatedAt);
   }, []);
+
+  // Client Feedback & Testimonials actions
+  const submitFeedback = useCallback(async (payload: FeedbackSubmissionPayload) => {
+    const res = await cmsApi.submitFeedback(payload);
+    return res.data;
+  }, []);
+
+  const updateFeedbackSettings = useCallback(
+    async (next: FeedbackSettings) => {
+      const res = await cmsApi.updateFeedbackSettings(next, versionsRef.current.feedbackSettings);
+      setState((prev) => ({ ...prev, feedbackSettings: res.data }));
+      bumpLocalVersion('feedbackSettings', res.version, res.updatedAt);
+      return res.data;
+    },
+    [bumpLocalVersion]
+  );
+
+  const updateTestimonial = useCallback(
+    async (id: string, patch: Partial<TestimonialItem>) => {
+      const res = await cmsApi.updateTestimonial(id, patch, versionsRef.current.testimonials);
+      setState((prev) => ({
+        ...prev,
+        testimonials: prev.testimonials.map((t) => (t.id === id ? res.data : t)),
+      }));
+      bumpLocalVersion('testimonials', res.version, res.updatedAt);
+      // Immediately refresh public projection so homepage/feedback page reflect moderation changes live
+      void cmsApi.getPublic().then((pub) => {
+        setState((prev) => ({ ...prev, publicTestimonials: pub.testimonials || [] }));
+      }).catch(() => { /* keep last confirmed state */ });
+      return res.data;
+    },
+    [bumpLocalVersion]
+  );
+
+  const deleteTestimonial = useCallback(
+    async (id: string) => {
+      const res = await cmsApi.deleteTestimonial(id);
+      setState((prev) => ({
+        ...prev,
+        testimonials: prev.testimonials.filter((t) => t.id !== id),
+        publicTestimonials: prev.publicTestimonials.filter((t) => t.id !== id),
+      }));
+      bumpLocalVersion('testimonials', res.version, res.updatedAt);
+    },
+    [bumpLocalVersion]
+  );
 
   return (
     <AppContext.Provider
@@ -1047,6 +1121,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addJobApplication,
         updateApplicationStatus,
         deleteJobApplication,
+        publicTestimonials: state.publicTestimonials,
+        testimonials: state.testimonials,
+        feedbackSettings: state.feedbackSettings,
+        submitFeedback,
+        updateFeedbackSettings,
+        updateTestimonial,
+        deleteTestimonial,
         resetDemoData,
       }}
     >

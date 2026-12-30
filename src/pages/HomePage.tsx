@@ -17,6 +17,7 @@ import { InteractiveCard } from '../components/InteractiveCard';
 import { RevealOnScroll } from '../components/RevealOnScroll';
 import { SafeImage } from '../components/SafeImage';
 import { ServiceIcon } from '../components/ServiceIcon';
+import { TestimonialCard } from '../components/TestimonialCard';
 import { useApp } from '../context/AppContext';
 import {
   ALL_SERVICES,
@@ -198,7 +199,11 @@ export const HomePage: React.FC = () => {
     addEnquiry,
     pageOverrides,
     homeSections,
+    publicTestimonials,
   } = useApp();
+  const featuredTestimonials = [...publicTestimonials]
+    .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)))
+    .slice(0, 3);
   const homeOverride = pageOverrides.home;
   const publishedArticles = articles.filter((a) => a.status !== 'Draft');
 
@@ -1223,20 +1228,59 @@ export const HomePage: React.FC = () => {
                 Verified Reviews Only
               </h3>
               <p className="text-xs text-light-on-surface-variant leading-relaxed mb-4">
-                Global Infosoft does not publish fabricated quotes or star ratings. Verified
-                client testimonials will be added here as written approvals are received. In the
-                meantime, inspect our three real ISO certificates on the About page.
+                Global Infosoft welcomes feedback from individual, personal, and business customers
+                alike — never fabricated quotes or star ratings. Reviews appear live once submitted
+                with consent and approved by our team.
               </p>
-              <button
-                type="button"
-                onClick={() => navigate('about', 'certifications')}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-light-primary hover:text-light-secondary transition-colors"
-              >
-                Inspect ISO 9001 · 27001 · 20000-1 Certificates
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              <div className="flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => navigate('feedback')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[4px] bg-light-primary text-white text-xs font-bold hover:bg-light-primary-container transition-colors cursor-pointer"
+                >
+                  Share Your Feedback
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('about', 'certifications')}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-light-primary hover:text-light-secondary transition-colors cursor-pointer"
+                >
+                  Inspect ISO Certificates
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
+
+          {/* Approved Customer Testimonials Showcase (shown only when real approved reviews exist) */}
+          {featuredTestimonials.length > 0 && (
+            <div className="mt-14 pt-12 border-t border-light-outline-variant/60">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-light-secondary mb-2">
+                    Customer Voices
+                  </p>
+                  <h3 className="font-headline font-semibold text-2xl sm:text-headline-md text-light-primary">
+                    Approved Feedback From Individuals &amp; Businesses
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('feedback')}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-light-primary hover:text-light-secondary transition-colors cursor-pointer shrink-0"
+                >
+                  View All &amp; Leave a Review
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {featuredTestimonials.map((item) => (
+                  <TestimonialCard key={item.id} item={item} />
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* FAQs Accordion */}
           <div id="home-faqs" className="mt-14 pt-12 border-t border-light-outline-variant/60">

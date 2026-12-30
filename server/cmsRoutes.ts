@@ -17,11 +17,21 @@ import {
   type CmsCollectionKey,
 } from './cmsStore.ts';
 import { SecurityDataStore, getTrustedClientIp, userHasPermission } from './security.ts';
+import {
+  CUSTOMER_TYPES,
+  FEEDBACK_SERVICE_CATEGORIES,
+  TESTIMONIAL_STATUSES,
+  VERIFICATION_STATUSES,
+  formatPublicDisplayName,
+} from '../src/data/feedbackOptions.ts';
 import type {
   ApplicationStatus,
   BlogArticle,
   ContactChannel,
+  CustomerType,
+  DisplayNamePreference,
   EnquiryItem,
+  FeedbackServiceCategory,
   HomeSectionConfig,
   HomeSectionId,
   JobApplication,
@@ -37,11 +47,27 @@ import type {
   SeoSettings,
   SiteSettings,
   SupportTicket,
+  TestimonialItem,
+  TestimonialStatus,
+  TestimonialVerificationStatus,
 } from '../src/types.ts';
+
+const VALID_CUSTOMER_TYPES = new Set<CustomerType>(CUSTOMER_TYPES);
+const VALID_DISPLAY_PREFS = new Set<DisplayNamePreference>([
+  'full_name',
+  'first_name',
+  'first_name_initial',
+  'anonymous',
+]);
+const VALID_FEEDBACK_CATS = new Set<FeedbackServiceCategory>(
+  FEEDBACK_SERVICE_CATEGORIES.map((c) => c.id)
+);
+const VALID_TESTIMONIAL_STATUSES = new Set<TestimonialStatus>(TESTIMONIAL_STATUSES);
+const VALID_VERIFICATION_STATUSES = new Set<TestimonialVerificationStatus>(VERIFICATION_STATUSES);
 
 const VALID_PAGE_ROUTES = new Set<string>([
   'home', 'about', 'services', 'products', 'industries', 'portfolio', 'blog', 'contact',
-  'support', 'payments', 'careers', 'website-development', 'custom-software-development',
+  'support', 'payments', 'careers', 'feedback', 'website-development', 'custom-software-development',
   'crm-erp-development', 'ecommerce-development', 'mobile-app-development',
   'school-management-software', 'digital-marketing', 'tech-support', 'laravel-development',
   'software-development-for-usa', 'software-development-for-canada',
@@ -377,6 +403,150 @@ export function createCmsRouters(
     }
   });
 
+  // Public flexible client feedback submission (individual & business customers)
+  publicRouter.post('/feedback', async (req, res) => {
+    if (!allowPublicWrite(req, res, 10)) return;
+    try {
+      const b = req.body && typeof req.body === 'object' ? req.body : {};
+      const fieldErrors: Record<string, string> = {};
+
+      const customerName = cleanStr(b.customerName, 140);
+      if (!customerName || customerName.length < 2) {
+        fieldErrors.customerName = 'Please enter your name (required for verification).';
+      }
+
+      const email = cleanStr(b.email, 160).toLowerCase();
+      if (!isEmail(email)) {
+        fieldErrors.email = 'Please enter a valid email address (kept strictly private).';
+      }
+
+      const rawType = cleanStr(b.customerType, 80) as CustomerType;
+      if (!VALID_CUSTOMER_TYPES.has(rawType)) {
+        fieldErrors.customerType = 'Please select a customer type.';
+      }
+
+      const country = cleanStr(b.country, 80);
+      if (!country) {
+        fieldErrors.country = 'Please select or enter your country.';
+      }
+
+      const rawCat = cleanStr(b.serviceCategory, 80) as FeedbackServiceCategory;
+      if (!VALID_FEEDBACK_CATS.has(rawCat)) {
+        fieldErrors.serviceCategory = 'Please choose a service category.';
+      }
+
+      const serviceReceived = cleanStr(b.serviceReceived, 120);
+      if (!serviceReceived) {
+        fieldErrors.serviceReceived = 'Please select the service you received.';
+      }
+
+      const ratingNum = Number(b.rating);
+      if (!Number.isInteger(ratingNum) || ratingNum < 1 || ratingNum > 5) {
+        fieldErrors.rating = 'Please select a rating between 1 and 5 stars.';
+      }
+
+      const message = cleanStr(b.message, 2000);
+      if (!message || message.length < 15) {
+        fieldErrors.message = 'Please share a brief review (at least 15 characters).';
+      }
+
+      const rawDisplayPref = cleanStr(b.displayPreference || 'full_name', 40) as DisplayNamePreference;
+      const displayPreference: DisplayNamePreference = VALID_DISPLAY_PREFS.has(rawDisplayPref)
+        ? rawDisplayPref
+        : 'full_name';
+
+      const currentSettings = cmsStore.getCurrentStateReadOnly().feedbackSettings;
+      if (displayPreference === 'anonymous' && !currentSettings.allowAnonymous) {
+        fieldErrors.displayPreference = 'Anonymous submissions are currently disabled by the administrator.';
+      }
+
+      // Strictly optional fields — never compulsory for individual or personal customers
+      const publicDisplayName = cleanStr(b.publicDisplayName, 140) || undefined;
+      const designation = cleanStr(b.designation, 120) || undefined;
+      const companyName = cleanStr(b.companyName, 140) || undefined;
+      const city = cleanStr(b.city, 100) || undefined;
+      const publicationConsent = Boolean(b.publicationConsent);
+
+      if (Object.keys(fieldErrors).length > 0) {
+        throw new ValidationError('Please correct the highlighted fields.', fieldErrors);
+      }
+
+      // Optional persistent profile photo (validated via magic bytes, never saved as blob: or inline base64)
+      let profilePhotoUrl: string | undefined;
+      if (typeof b.profilePhotoDataUrl === 'string' && b.profilePhotoDataUrl.trim()) {
+        const storedPhoto = cmsStore.saveUploadedImage(b.profilePhotoDataUrl.trim());
+        profilePhotoUrl = storedPhoto.url;
+      }
+
+      const contextPrimaryLabel = cleanStr(b.contextDetails?.primaryLabel, 80) || undefined;
+      const contextPrimaryValue = cleanStr(b.contextDetails?.primaryValue, 140) || undefined;
+      const contextSecondaryLabel = cleanStr(b.contextDetails?.secondaryLabel, 80) || undefined;
+      const contextSecondaryValue = cleanStr(b.contextDetails?.secondaryValue, 180) || undefined;
+      const hasContext = Boolean(contextPrimaryValue || contextSecondaryValue);
+
+      const nowIso = new Date().toISOString();
+      const { result, version } = await cmsStore.mutate(
+        'testimonials',
+        { email, name: customerName },
+        {
+          targetId: serviceReceived,
+          summary: `New customer feedback submitted (${rawType} — ${serviceReceived}).`,
+          affectsPublic: false,
+        },
+        (draft) => {
+          const id = `REV-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+          const item: TestimonialItem = {
+            id,
+            customerName,
+            publicDisplayName,
+            displayPreference,
+            customerType: rawType,
+            designation,
+            companyName,
+            country,
+            city,
+            email,
+            profilePhotoUrl,
+            serviceCategory: rawCat,
+            serviceReceived,
+            contextDetails: hasContext
+              ? {
+                  primaryLabel: contextPrimaryLabel,
+                  primaryValue: contextPrimaryValue,
+                  secondaryLabel: contextSecondaryLabel,
+                  secondaryValue: contextSecondaryValue,
+                }
+              : undefined,
+            rating: ratingNum,
+            message,
+            publicationConsent,
+            consentTimestamp: publicationConsent ? nowIso : undefined,
+            verificationStatus: 'Unverified',
+            status: 'Pending Review',
+            featured: false,
+            submittedAt: nowIso.slice(0, 10),
+          };
+          draft.testimonials.unshift(item);
+          return {
+            id: item.id,
+            status: item.status,
+            displayPreview: formatPublicDisplayName(
+              item.customerName,
+              item.displayPreference,
+              item.publicDisplayName
+            ),
+            publicationConsent: item.publicationConsent,
+            submittedAt: item.submittedAt,
+          };
+        }
+      );
+
+      res.status(201).json({ ok: true, data: result, version });
+    } catch (err) {
+      sendCmsError(res, err);
+    }
+  });
+
   // =========================================================================
   // PROTECTED ADMIN CMS ENDPOINTS (no-store + RBAC + atomic commits + audit)
   // =========================================================================
@@ -397,6 +567,10 @@ export function createCmsRouters(
         payments: userHasPermission(user, 'payments.view'),
         careers: userHasPermission(user, 'careers.view'),
         articlesDrafts: userHasPermission(user, 'content.edit') || userHasPermission(user, 'pages.manage'),
+        testimonials:
+          userHasPermission(user, 'content.edit') ||
+          userHasPermission(user, 'enquiries.view') ||
+          userHasPermission(user, 'overview.view'),
       })
     );
   });
@@ -1603,6 +1777,191 @@ export function createCmsRouters(
     res.download(filePath);
   });
 
+  // --- Client Feedback & Testimonials Settings + Moderation ---
+  adminRouter.put('/feedback-settings', requirePermission('settings.manage'), async (req, res) => {
+    try {
+      const b = req.body?.data && typeof req.body.data === 'object' ? req.body.data : req.body;
+      const allowAnonymous = Boolean(b?.allowAnonymous);
+      const { result, version, updatedAt } = await cmsStore.mutate(
+        'feedbackSettings',
+        actorFromReq(req),
+        {
+          expectedVersion: expectedVersionFromReq(req),
+          targetId: 'feedback-settings',
+          summary: `Set allowAnonymous feedback option to ${allowAnonymous ? 'enabled' : 'disabled'}.`,
+        },
+        (draft) => {
+          draft.feedbackSettings = { allowAnonymous };
+          return draft.feedbackSettings;
+        }
+      );
+
+      auditCms(securityStore, req, {
+        action: 'feedback_settings_updated',
+        module: 'cms',
+        targetType: 'feedback_settings',
+        targetId: 'feedback-settings',
+        summary: `Updated feedback policy (allowAnonymous=${allowAnonymous}).`,
+        afterState: { allowAnonymous },
+      });
+      res.json({ ok: true, data: result, version, updatedAt });
+    } catch (err) {
+      sendCmsError(res, err);
+    }
+  });
+
+  adminRouter.put('/testimonials/:id', requirePermission('content.edit'), async (req, res) => {
+    try {
+      const id = cleanStr(req.params.id, 120);
+      const b = req.body?.data && typeof req.body.data === 'object' ? req.body.data : req.body;
+      const actor = actorFromReq(req);
+
+      const { result, version, updatedAt } = await cmsStore.mutate(
+        'testimonials',
+        actor,
+        {
+          expectedVersion: expectedVersionFromReq(req),
+          targetId: id,
+          summary: `Updated testimonial ${id}.`,
+        },
+        (draft) => {
+          const item = draft.testimonials.find((t) => t.id === id);
+          if (!item) throw new NotFoundError('Testimonial not found.');
+
+          if (b?.status !== undefined) {
+            if (!VALID_TESTIMONIAL_STATUSES.has(b.status)) {
+              throw new ValidationError('Invalid moderation status.');
+            }
+            if (b.status === 'Approved' && !item.publicationConsent && b?.publicationConsent !== true) {
+              throw new ValidationError('Cannot approve a review without customer publication consent.');
+            }
+            item.status = b.status;
+          }
+          if (b?.verificationStatus !== undefined) {
+            if (!VALID_VERIFICATION_STATUSES.has(b.verificationStatus)) {
+              throw new ValidationError('Invalid verification status.');
+            }
+            item.verificationStatus = b.verificationStatus;
+          }
+          if (b?.displayPreference !== undefined) {
+            if (!VALID_DISPLAY_PREFS.has(b.displayPreference)) {
+              throw new ValidationError('Invalid public display preference.');
+            }
+            item.displayPreference = b.displayPreference;
+          }
+          if (b?.publicDisplayName !== undefined) {
+            item.publicDisplayName = cleanStr(b.publicDisplayName, 140) || undefined;
+          }
+          if (b?.customerType !== undefined && VALID_CUSTOMER_TYPES.has(b.customerType)) {
+            item.customerType = b.customerType;
+          }
+          // Company & Designation remain strictly optional even during admin edits
+          if (b?.designation !== undefined) {
+            item.designation = cleanStr(b.designation, 120) || undefined;
+          }
+          if (b?.companyName !== undefined) {
+            item.companyName = cleanStr(b.companyName, 140) || undefined;
+          }
+          if (b?.country !== undefined) {
+            const c = cleanStr(b.country, 80);
+            if (!c) throw new ValidationError('Country cannot be empty.');
+            item.country = c;
+          }
+          if (b?.city !== undefined) {
+            item.city = cleanStr(b.city, 100) || undefined;
+          }
+          if (b?.message !== undefined) {
+            const msg = cleanStr(b.message, 2000);
+            if (!msg || msg.length < 15) {
+              throw new ValidationError('Review message must be at least 15 characters.');
+            }
+            item.message = msg;
+          }
+          if (b?.rating !== undefined) {
+            const r = Number(b.rating);
+            if (!Number.isInteger(r) || r < 1 || r > 5) {
+              throw new ValidationError('Rating must be between 1 and 5.');
+            }
+            item.rating = r;
+          }
+          if (b?.publicationConsent !== undefined) {
+            const nextConsent = Boolean(b.publicationConsent);
+            item.publicationConsent = nextConsent;
+            if (nextConsent && !item.consentTimestamp) {
+              item.consentTimestamp = new Date().toISOString();
+            }
+            if (!nextConsent && item.status === 'Approved') {
+              item.status = 'Pending Review';
+            }
+          }
+          if (b?.featured !== undefined) {
+            item.featured = Boolean(b.featured);
+          }
+          if (b?.adminNotes !== undefined) {
+            item.adminNotes = cleanStr(b.adminNotes, 1000) || undefined;
+          }
+
+          item.moderatedAt = new Date().toISOString();
+          item.moderatedBy = actor.email;
+          return item;
+        }
+      );
+
+      auditCms(securityStore, req, {
+        action: 'testimonial_updated',
+        module: 'cms',
+        targetType: 'testimonial',
+        targetId: id,
+        summary: `Moderated testimonial ${id} (status=${result.status}, verification=${result.verificationStatus}).`,
+        afterState: {
+          status: result.status,
+          verificationStatus: result.verificationStatus,
+          displayPreference: result.displayPreference,
+          featured: result.featured,
+          publicationConsent: result.publicationConsent,
+        },
+      });
+      res.json({ ok: true, data: result, version, updatedAt });
+    } catch (err) {
+      sendCmsError(res, err);
+    }
+  });
+
+  adminRouter.delete('/testimonials/:id', requirePermission('content.edit'), async (req, res) => {
+    try {
+      const id = cleanStr(req.params.id, 120);
+      let removedPhotoUrl: string | undefined;
+
+      const { version, updatedAt } = await cmsStore.mutate(
+        'testimonials',
+        actorFromReq(req),
+        { targetId: id, summary: `Deleted testimonial ${id}.` },
+        (draft) => {
+          const idx = draft.testimonials.findIndex((t) => t.id === id);
+          if (idx === -1) throw new NotFoundError('Testimonial not found.');
+          removedPhotoUrl = draft.testimonials[idx].profilePhotoUrl;
+          draft.testimonials.splice(idx, 1);
+          return id;
+        }
+      );
+
+      if (removedPhotoUrl) {
+        cmsStore.removeUploadIfUnreferenced(removedPhotoUrl);
+      }
+
+      auditCms(securityStore, req, {
+        action: 'testimonial_deleted',
+        module: 'cms',
+        targetType: 'testimonial',
+        targetId: id,
+        summary: `Deleted testimonial ${id}.`,
+      });
+      res.json({ ok: true, id, version, updatedAt });
+    } catch (err) {
+      sendCmsError(res, err);
+    }
+  });
+
   // Explicit Reset Defaults (settings.manage only)
   adminRouter.post('/reset-defaults', requirePermission('settings.manage'), async (req, res) => {
     try {
@@ -1622,6 +1981,7 @@ export function createCmsRouters(
           payments: true,
           careers: true,
           articlesDrafts: true,
+          testimonials: true,
         }),
         updatedAt: fresh.meta.updatedAt,
       });

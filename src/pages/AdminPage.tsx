@@ -22,6 +22,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  MessageSquareHeart,
   Search,
   Settings,
   ShieldCheck,
@@ -40,6 +41,7 @@ import { AdminSecurityPanel } from '../components/admin/AdminSecurityPanel';
 import { AiStudioPanel } from '../components/admin/AiStudioPanel';
 import { CareersAdminPanel } from '../components/admin/CareersAdminPanel';
 import { PaymentGatewayPanel } from '../components/admin/PaymentGatewayPanel';
+import { TestimonialsAdminPanel } from '../components/admin/TestimonialsAdminPanel';
 import { VisualPageEditorPanel } from '../components/admin/VisualPageEditorPanel';
 import { useApp } from '../context/AppContext';
 import { ALL_SERVICES, IMAGES, SOFTWARE_PRODUCTS } from '../data/siteData';
@@ -70,6 +72,7 @@ type AdminSection =
   | 'products'
   | 'enquiries'
   | 'tickets'
+  | 'feedback'
   | 'content'
   | 'careers'
   | 'payments'
@@ -92,6 +95,7 @@ const SIDEBAR_ITEMS: {
   { id: 'products', label: 'Products & HRM Suite', icon: Package, requiredPermission: 'content.edit' },
   { id: 'enquiries', label: 'Enquiries & Leads', icon: Mail, requiredPermission: 'enquiries.view' },
   { id: 'tickets', label: 'Online Technical Support', icon: Headset, requiredPermission: 'tickets.view' },
+  { id: 'feedback', label: 'Feedback & Reviews', icon: MessageSquareHeart, requiredPermission: 'content.edit' },
   { id: 'content', label: 'Portfolio & Blog', icon: FileText, requiredPermission: 'content.edit' },
   { id: 'careers', label: 'Careers & Hiring', icon: UserPlus, requiredPermission: 'careers.view' },
   { id: 'payments', label: 'Payments & Subscribers', icon: CreditCard, requiredPermission: 'payments.view' },
@@ -2353,6 +2357,7 @@ export const AdminPage: React.FC = () => {
             )}
 
             {/* CAREERS & HIRING */}
+            {hasActiveSectionAccess && section === 'feedback' && <TestimonialsAdminPanel />}
             {hasActiveSectionAccess && section === 'careers' && <CareersAdminPanel />}
 
             {/* SEO MANAGER */}
