@@ -53,10 +53,18 @@ export const AdminLogin: React.FC = () => {
         setView(status.setupRequired ? 'bootstrap' : 'login');
       } catch (err) {
         if (!active) return;
-        if (err instanceof ApiError && err.code === 'NON_JSON_RESPONSE') {
+        if (
+          err instanceof ApiError &&
+          (err.code === 'NON_JSON_RESPONSE' || err.code === 'METHOD_NOT_ALLOWED_STATIC')
+        ) {
           setServerError(
-            'This host is serving static files only (no Express backend detected at /api/admin). Admin login requires running the Node.js server (npm run build, then NODE_ENV=production npm start) and routing /api/* to it.'
+            'This host is serving static files only (Cloudflare Pages Functions did not handle /api/admin). Redeploy with functions/ and public/_routes.json included.'
           );
+        } else if (
+          err instanceof ApiError &&
+          (err.code === 'DATABASE_NOT_CONFIGURED' || err.code === 'SCHEMA_MIGRATION_REQUIRED')
+        ) {
+          setServerError(err.message);
         } else {
           const detail = err instanceof Error ? err.message.replace(/\.+$/, '') : '';
           setServerError(

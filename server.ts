@@ -68,6 +68,27 @@ async function startServer() {
 
   app.use(express.json({ limit: '10mb' }));
 
+  // Return clean JSON 400 on malformed JSON request bodies rather than an HTML error page
+  app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (
+      err instanceof SyntaxError &&
+      'status' in err &&
+      (err as { status?: number }).status === 400 &&
+      req.path.startsWith('/api/')
+    ) {
+      res.status(400).json({ ok: false, error: 'Invalid JSON request body.' });
+      return;
+    }
+    next(err);
+  });
+
+  // Never cache admin API responses at Cloudflare/CDN/browser layer
+  app.use('/api/admin', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Pragma', 'no-cache');
+    next();
+  });
+
   const dataDir = path.resolve(import.meta.dirname, 'data');
   const securityStore = new SecurityDataStore(dataDir);
   const cmsStore = new CmsDataStore(dataDir);
@@ -561,6 +582,12 @@ async function startServer() {
     } catch (err) {
       handleAiError(res, err, 'Could not generate alt-text right now.');
     }
+  });
+
+  // Guarantee unknown /api/* endpoints return genuine JSON 404 (never SPA index.html)
+  app.all('/api/*', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(404).json({ ok: false, error: 'API endpoint not found.' });
   });
 
   // Frontend serving: Vite middleware in dev, dist/ in production

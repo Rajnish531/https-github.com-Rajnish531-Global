@@ -262,6 +262,13 @@ export async function adminFetch<T>(
     if (res.status === 401 && requireAuth && onUnauthorizedHandler) {
       onUnauthorizedHandler();
     }
+    if (res.status === 405 && !contentType.includes('application/json')) {
+      throw new ApiError(
+        'This host rejected POST /api/admin with HTTP 405 (static hosting only). Deploy with Cloudflare Pages Functions enabled (functions/ and public/_routes.json).',
+        405,
+        'METHOD_NOT_ALLOWED_STATIC'
+      );
+    }
     throw new ApiError(data.error || `Request failed (${res.status})`, res.status, data.code);
   }
   if (contentType.includes('text/csv')) {

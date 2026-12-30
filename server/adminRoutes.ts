@@ -509,6 +509,15 @@ export function createAdminSecurityRouter(securityStore: SecurityDataStore) {
       .toLowerCase()
       .slice(0, 160);
     const password = String(req.body?.password || '');
+
+    if (!identifier || !password) {
+      res.status(422).json({
+        ok: false,
+        error: 'User ID / Email and password are required.',
+      });
+      return;
+    }
+
     const geo = await resolveApproximateGeoLocation(ip, store.settings.geoIpProvider, req);
 
     const genericError = 'Invalid User ID / Email or password.';

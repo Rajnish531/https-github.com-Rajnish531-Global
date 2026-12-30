@@ -410,3 +410,28 @@ ALTER TABLE public.admin_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admin_login_activity ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admin_audit_logs ENABLE ROW LEVEL SECURITY;
 
+-- Cloudflare Pages Functions extensions (idempotent, preserves existing data)
+ALTER TABLE public.admin_users ADD COLUMN IF NOT EXISTS username text;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_users_username_lower
+  ON public.admin_users (lower(username))
+  WHERE username IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS public.app_cms_state (
+  id         integer PRIMARY KEY CHECK (id = 1),
+  data       jsonb NOT NULL DEFAULT '{}'::jsonb,
+  meta       jsonb NOT NULL DEFAULT '{}'::jsonb,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.app_cms_state ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.admin_password_resets (
+  id         text PRIMARY KEY,
+  user_id    text NOT NULL REFERENCES public.admin_users(id) ON DELETE CASCADE,
+  token_hash text NOT NULL UNIQUE,
+  expires_at timestamptz NOT NULL,
+  used_at    timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.admin_password_resets ENABLE ROW LEVEL SECURITY;
+
+
