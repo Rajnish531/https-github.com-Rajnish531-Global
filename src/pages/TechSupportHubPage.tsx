@@ -31,6 +31,13 @@ import {
   type TechSupportRegionRoute,
 } from '../data/techSupportData';
 import type { ContactChannel } from '../types';
+import {
+  getMailtoHref,
+  getTelHref,
+  getVideoCallHref,
+  getWhatsAppHref,
+  isValidEmailAddress,
+} from '../utils/contactLinks';
 
 const SYSTEM_OPTIONS = [
   'Windows 10 / 11 PC or Laptop',
@@ -73,6 +80,7 @@ export const TechSupportHubPage: React.FC<TechSupportHubPageProps> = ({ regionRo
   const [urgency, setUrgency] = useState('Normal — Daily workflow affected');
   const [channel, setChannel] = useState<ContactChannel>('WhatsApp');
   const [description, setDescription] = useState('');
+  const [consent, setConsent] = useState(false);
   const [honeypot, setHoneypot] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -85,58 +93,92 @@ export const TechSupportHubPage: React.FC<TechSupportHubPageProps> = ({ regionRo
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitError(null);
     if (honeypot.trim()) {
       setSubmitError('Submission rejected.');
       return;
     }
-    if (description.trim().length < 10) {
+    const cleanRequester = requester.trim();
+    const cleanEmail = email.trim();
+    const cleanDesc = description.trim();
+    if (cleanRequester.length < 2) {
+      setSubmitError('Please enter your name.');
+      return;
+    }
+    if (!isValidEmailAddress(cleanEmail)) {
+      setSubmitError('Please enter a valid email address.');
+      return;
+    }
+    if (cleanDesc.length < 10) {
       setSubmitError('Please describe the issue in at least 10 characters.');
       return;
     }
+    if (!consent) {
+      setSubmitError('Please agree to the Privacy Policy before submitting your ticket.');
+      return;
+    }
 
+    const systemLabel = region ? `[${region.countryLabel}] ${system}` : system;
     setSubmitting(true);
-    let serverRef: string | null = null;
     try {
       const resp = await fetch('/api/tickets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          requester: requester.trim(),
+          requester: cleanRequester,
           company: company.trim() || undefined,
-          email: email.trim(),
-          system: region ? `[${region.countryLabel}] ${system}` : system,
+          email: cleanEmail,
+          system: systemLabel,
           urgency,
           channel,
-          description: description.trim(),
+          description: cleanDesc,
           website: honeypot,
         }),
       });
-      if (resp.ok) {
-        const data = (await resp.json()) as { referenceId?: string };
-        serverRef = data.referenceId || null;
+      const payload = (await resp.json().catch(() => ({}))) as {
+        referenceId?: string;
+        error?: string;
+      };
+      if (!resp.ok) {
+        setSubmitError(
+          payload.error ||
+            'Unable to save your support ticket right now. Please try again or reach us directly.'
+        );
+        return;
       }
+
+      const ticket = addTicket({
+        system: systemLabel,
+        channel,
+        requester: cleanRequester,
+        company: company.trim() || undefined,
+        email: cleanEmail,
+        urgency,
+        description: cleanDesc,
+      });
+      setCreatedRef(payload.referenceId || ticket.id);
+      setRequester('');
+      setCompany('');
+      setEmail('');
+      setDescription('');
+      setConsent(false);
     } catch {
-      // Static hosting fallback: still record ticket in Admin Panel queue
+      setSubmitError(
+        'Could not reach the server to create your ticket. Please check your connection and try again.'
+      );
     } finally {
       setSubmitting(false);
     }
-
-    const ticket = addTicket({
-      system: region ? `[${region.countryLabel}] ${system}` : system,
-      channel,
-      requester: requester.trim(),
-      company: company.trim() || undefined,
-      email: email.trim(),
-      urgency,
-      description: description.trim(),
-    });
-    setCreatedRef(serverRef || ticket.id);
-    setRequester('');
-    setCompany('');
-    setEmail('');
-    setDescription('');
   };
+
+  const supportMailHref = getMailtoHref(settings.supportEmail, `Support Ticket: ${system}`);
+  const supportTelHref = getTelHref(settings.supportPhone);
+  const supportWhatsappHref = getWhatsAppHref(
+    settings.whatsapp,
+    `Hello Global Infosoft Support, I need assistance with ${system}.`
+  );
+  const supportVideoHref = getVideoCallHref(settings.videoCallLink);
 
   const activeFaqs = region ? region.faqs : SUPPORT_FAQS;
 
@@ -660,28 +702,68 @@ export const TechSupportHubPage: React.FC<TechSupportHubPageProps> = ({ regionRo
                   <Mail className="w-4 h-4 text-dark-secondary mt-0.5 shrink-0" />
                   <div>
                     <div className="font-bold text-white">Support Email</div>
-                    <div className="text-light-on-primary-container/85">{settings.supportEmail}</div>
+                    {supportMailHref ? (
+                      <a
+                        href={supportMailHref}
+                        className="text-light-on-primary-container/90 underline underline-offset-2 hover:text-white transition-colors"
+                      >
+                        {settings.supportEmail}
+                      </a>
+                    ) : (
+                      <div className="text-light-on-primary-container/85">{settings.supportEmail}</div>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
                   <Phone className="w-4 h-4 text-dark-secondary mt-0.5 shrink-0" />
                   <div>
                     <div className="font-bold text-white">Support Phone</div>
-                    <div className="text-light-on-primary-container/85">{settings.supportPhone}</div>
+                    {supportTelHref ? (
+                      <a
+                        href={supportTelHref}
+                        className="text-light-on-primary-container/90 underline underline-offset-2 hover:text-white transition-colors"
+                      >
+                        {settings.supportPhone}
+                      </a>
+                    ) : (
+                      <div className="text-light-on-primary-container/85">{settings.supportPhone}</div>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
                   <MessageCircle className="w-4 h-4 text-dark-secondary mt-0.5 shrink-0" />
                   <div>
                     <div className="font-bold text-white">WhatsApp Support</div>
-                    <div className="text-light-on-primary-container/85">{settings.whatsapp}</div>
+                    {supportWhatsappHref ? (
+                      <a
+                        href={supportWhatsappHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-light-on-primary-container/90 underline underline-offset-2 hover:text-white transition-colors"
+                      >
+                        {settings.whatsapp}
+                      </a>
+                    ) : (
+                      <div className="text-light-on-primary-container/85">{settings.whatsapp}</div>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
                   <Video className="w-4 h-4 text-dark-secondary mt-0.5 shrink-0" />
                   <div>
                     <div className="font-bold text-white">Remote Screen Session</div>
-                    <div className="text-light-on-primary-container/85">{settings.videoCallLink}</div>
+                    {supportVideoHref ? (
+                      <a
+                        href={supportVideoHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-light-on-primary-container/90 underline underline-offset-2 hover:text-white transition-colors break-all"
+                      >
+                        {settings.videoCallLink}
+                      </a>
+                    ) : (
+                      <div className="text-light-on-primary-container/85">{settings.videoCallLink}</div>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
@@ -763,10 +845,12 @@ export const TechSupportHubPage: React.FC<TechSupportHubPageProps> = ({ regionRo
                   )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-light-primary mb-1.5">Your Name</label>
+                      <label htmlFor="hub-requester" className="block text-xs font-semibold text-light-primary mb-1.5">Your Name</label>
                       <input
+                        id="hub-requester"
                         required
                         type="text"
+                        autoComplete="name"
                         value={requester}
                         onChange={(e) => setRequester(e.target.value)}
                         placeholder="Full name"
@@ -774,9 +858,11 @@ export const TechSupportHubPage: React.FC<TechSupportHubPageProps> = ({ regionRo
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-light-primary mb-1.5">Organization / Home User</label>
+                      <label htmlFor="hub-company" className="block text-xs font-semibold text-light-primary mb-1.5">Organization / Home User</label>
                       <input
+                        id="hub-company"
                         type="text"
+                        autoComplete="organization"
                         value={company}
                         onChange={(e) => setCompany(e.target.value)}
                         placeholder="Optional"
@@ -786,10 +872,12 @@ export const TechSupportHubPage: React.FC<TechSupportHubPageProps> = ({ regionRo
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-light-primary mb-1.5">Email Address</label>
+                      <label htmlFor="hub-email" className="block text-xs font-semibold text-light-primary mb-1.5">Email Address</label>
                       <input
+                        id="hub-email"
                         required
                         type="email"
+                        autoComplete="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@company.com"
@@ -797,8 +885,9 @@ export const TechSupportHubPage: React.FC<TechSupportHubPageProps> = ({ regionRo
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-light-primary mb-1.5">Issue Category</label>
+                      <label htmlFor="hub-system" className="block text-xs font-semibold text-light-primary mb-1.5">Issue Category</label>
                       <select
+                        id="hub-system"
                         value={system}
                         onChange={(e) => setSystem(e.target.value)}
                         className="w-full rounded-[4px] text-sm bg-white"
@@ -812,8 +901,9 @@ export const TechSupportHubPage: React.FC<TechSupportHubPageProps> = ({ regionRo
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-light-primary mb-1.5">Priority Level</label>
+                    <label htmlFor="hub-urgency" className="block text-xs font-semibold text-light-primary mb-1.5">Priority Level</label>
                     <select
+                      id="hub-urgency"
                       value={urgency}
                       onChange={(e) => setUrgency(e.target.value)}
                       className="w-full rounded-[4px] text-sm bg-white"
@@ -840,8 +930,9 @@ export const TechSupportHubPage: React.FC<TechSupportHubPageProps> = ({ regionRo
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-light-primary mb-1.5">Issue Description</label>
+                    <label htmlFor="hub-description" className="block text-xs font-semibold text-light-primary mb-1.5">Issue Description</label>
                     <textarea
+                      id="hub-description"
                       required
                       rows={4}
                       value={description}
@@ -850,6 +941,28 @@ export const TechSupportHubPage: React.FC<TechSupportHubPageProps> = ({ regionRo
                       className="w-full rounded-[4px] text-sm bg-white resize-none"
                     />
                   </div>
+                  <label className="flex items-start gap-2.5 text-xs text-light-on-surface-variant cursor-pointer">
+                    <input
+                      id="hub-consent"
+                      type="checkbox"
+                      checked={consent}
+                      onChange={(e) => setConsent(e.target.checked)}
+                      required
+                      className="mt-0.5 shrink-0"
+                    />
+                    <span>
+                      I agree that Global Infosoft may use these details solely to respond to my
+                      support request under the{' '}
+                      <button
+                        type="button"
+                        onClick={() => navigate('contact', 'privacy')}
+                        className="underline text-light-secondary hover:text-light-primary cursor-pointer"
+                      >
+                        Privacy Policy
+                      </button>
+                      .
+                    </span>
+                  </label>
                   <button
                     type="submit"
                     disabled={submitting}

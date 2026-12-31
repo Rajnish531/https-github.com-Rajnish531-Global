@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Briefcase,
@@ -111,12 +111,27 @@ export const CareersPage: React.FC = () => {
   const [resumeError, setResumeError] = useState('');
   const resumeInputRef = useRef<HTMLInputElement | null>(null);
   const [coverNote, setCoverNote] = useState('');
+  const [consent, setConsent] = useState(false);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submittedApp, setSubmittedApp] = useState<Pick<
     JobApplication,
     'id' | 'jobTitle' | 'applicantName' | 'resumeName' | 'status' | 'submittedAt'
   > | null>(null);
+
+  useEffect(() => {
+    if (!applyTarget) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setApplyTarget(null);
+        setFormError('');
+        setResumeError('');
+        setSubmittedApp(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [applyTarget]);
 
   const activeJobs = useMemo(() => jobOpenings.filter((j) => j.active), [jobOpenings]);
 
@@ -218,6 +233,11 @@ export const CareersPage: React.FC = () => {
       return;
     }
 
+    if (!consent) {
+      setFormError('Please agree to the Privacy Policy before submitting your application.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const saved = await addJobApplication({
@@ -250,6 +270,7 @@ export const CareersPage: React.FC = () => {
       setPortfolioUrl('');
       clearResumeFile();
       setCoverNote('');
+      setConsent(false);
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : 'Unable to submit your application right now. Please try again.'
@@ -665,12 +686,14 @@ export const CareersPage: React.FC = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                    <label htmlFor="career-name" className="block text-xs font-semibold text-light-primary mb-1.5">
                       Full Name *
                     </label>
                     <input
+                      id="career-name"
                       type="text"
                       required
+                      autoComplete="name"
                       value={applicantName}
                       onChange={(e) => setApplicantName(e.target.value)}
                       placeholder="Your full name"
@@ -678,12 +701,14 @@ export const CareersPage: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                    <label htmlFor="career-email" className="block text-xs font-semibold text-light-primary mb-1.5">
                       Email Address *
                     </label>
                     <input
+                      id="career-email"
                       type="email"
                       required
+                      autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.com"
@@ -694,12 +719,14 @@ export const CareersPage: React.FC = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                    <label htmlFor="career-phone" className="block text-xs font-semibold text-light-primary mb-1.5">
                       Phone / WhatsApp *
                     </label>
                     <input
+                      id="career-phone"
                       type="tel"
                       required
+                      autoComplete="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="+91 98XXX XXXXX"
@@ -707,10 +734,11 @@ export const CareersPage: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                    <label htmlFor="career-location" className="block text-xs font-semibold text-light-primary mb-1.5">
                       City &amp; Country *
                     </label>
                     <input
+                      id="career-location"
                       type="text"
                       required
                       value={location}
@@ -722,7 +750,7 @@ export const CareersPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                  <label htmlFor="career-resume-upload" className="block text-xs font-semibold text-light-primary mb-1.5">
                     Upload Resume / CV (PDF, DOC, DOCX, TXT • Max 2 MB)
                   </label>
                   <input
@@ -798,10 +826,11 @@ export const CareersPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                  <label htmlFor="career-portfolio" className="block text-xs font-semibold text-light-primary mb-1.5">
                     LinkedIn / Portfolio URL (Optional)
                   </label>
                   <input
+                    id="career-portfolio"
                     type="url"
                     value={portfolioUrl}
                     onChange={(e) => setPortfolioUrl(e.target.value)}
@@ -811,10 +840,11 @@ export const CareersPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                  <label htmlFor="career-cover-note" className="block text-xs font-semibold text-light-primary mb-1.5">
                     Brief Cover Note / Experience *
                   </label>
                   <textarea
+                    id="career-cover-note"
                     rows={4}
                     required
                     value={coverNote}
@@ -823,6 +853,32 @@ export const CareersPage: React.FC = () => {
                     className="w-full rounded-[4px] text-sm bg-white resize-none"
                   />
                 </div>
+
+                <label className="flex items-start gap-2.5 text-xs text-light-on-surface-variant cursor-pointer">
+                  <input
+                    id="career-consent"
+                    type="checkbox"
+                    checked={consent}
+                    onChange={(e) => setConsent(e.target.checked)}
+                    required
+                    className="mt-0.5 shrink-0"
+                  />
+                  <span>
+                    I agree that Global Infosoft may process my application and resume strictly for
+                    hiring review under the{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeApplyModal();
+                        navigate('contact', 'privacy');
+                      }}
+                      className="underline text-light-secondary hover:text-light-primary cursor-pointer"
+                    >
+                      Privacy Policy
+                    </button>
+                    .
+                  </span>
+                </label>
 
                 <div className="pt-2 flex items-center justify-end gap-3">
                   <button

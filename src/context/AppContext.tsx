@@ -132,19 +132,36 @@ const VALID_ROUTES: PageRoute[] = [
   'tech-support/uae',
 ];
 
-function parseHash(): { route: PageRoute; anchor?: string } {
-  const hash = window.location.hash.replace(/^#\/?/, '');
-  if (!hash) return { route: 'home' };
-  const [routePart, anchor] = hash.split('?');
-  const [cleanRoute, hashAnchor] = routePart.split('#');
-  const route = VALID_ROUTES.includes(cleanRoute as PageRoute)
-    ? (cleanRoute as PageRoute)
-    : 'home';
-  return { route, anchor: hashAnchor || anchor };
+function parseLocation(): { route: PageRoute; anchor?: string; isNotFound: boolean } {
+  const rawHash = window.location.hash;
+  if (rawHash && rawHash.startsWith('#/')) {
+    const hash = rawHash.replace(/^#\/?/, '').replace(/\/+$/, '');
+    if (!hash) return { route: 'home', isNotFound: false };
+    const [routePart, queryAnchor] = hash.split('?');
+    const [cleanRoute, hashAnchor] = routePart.split('#');
+    if (!cleanRoute) return { route: 'home', isNotFound: false };
+    if (VALID_ROUTES.includes(cleanRoute as PageRoute)) {
+      return { route: cleanRoute as PageRoute, anchor: hashAnchor || queryAnchor, isNotFound: false };
+    }
+    return { route: 'home', isNotFound: true };
+  }
+
+  const pathname = window.location.pathname.replace(/^\/+|\/+$/g, '');
+  const hashAnchor = rawHash && rawHash.startsWith('#') && !rawHash.startsWith('#/')
+    ? rawHash.slice(1)
+    : undefined;
+  if (!pathname) {
+    return { route: 'home', anchor: hashAnchor, isNotFound: false };
+  }
+  if (VALID_ROUTES.includes(pathname as PageRoute)) {
+    return { route: pathname as PageRoute, anchor: hashAnchor, isNotFound: false };
+  }
+  return { route: 'home', isNotFound: true };
 }
 
 interface AppContextValue {
   route: PageRoute;
+  isNotFound: boolean;
   navigate: (route: PageRoute, anchor?: string) => void;
   demoModalOpen: boolean;
   demoModalDefaultInterest: string;
@@ -256,7 +273,9 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [route, setRoute] = useState<PageRoute>(() => parseHash().route);
+  const [initialLoc] = useState(() => parseLocation());
+  const [route, setRoute] = useState<PageRoute>(initialLoc.route);
+  const [isNotFound, setIsNotFound] = useState<boolean>(initialLoc.isNotFound);
   const [demoModalOpen, setDemoModalOpen] = useState(false);
   const [demoModalDefaultInterest, setDemoModalDefaultInterest] = useState(
     'HRM & Payroll Management Software'
@@ -435,30 +454,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   useEffect(() => {
-    const onHashChange = () => {
-      const { route: nextRoute, anchor } = parseHash();
+    const onLocationChange = () => {
+      const { route: nextRoute, anchor, isNotFound: notFound } = parseLocation();
       setRoute(nextRoute);
+      setIsNotFound(notFound);
       if (anchor) {
         setTimeout(() => {
           document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth' });
         }, 60);
       }
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('hashchange', onLocationChange);
+    window.addEventListener('popstate', onLocationChange);
+    return () => {
+      window.removeEventListener('hashchange', onLocationChange);
+      window.removeEventListener('popstate', onLocationChange);
+    };
   }, []);
 
   const navigate = useCallback((nextRoute: PageRoute, anchor?: string) => {
     setRoute(nextRoute);
-    const targetHash =
-      nextRoute === 'home'
-        ? anchor
-          ? `#home#${anchor}`
-          : '#/'
-        : anchor
-          ? `#/${nextRoute}#${anchor}`
-          : `#/${nextRoute}`;
-    window.history.pushState(null, '', targetHash);
+    setIsNotFound(false);
+    // Preserve /#/admin URL compatibility while using clean crawlable paths for public routes
+    const targetUrl =
+      nextRoute === 'admin'
+        ? '/#/admin'
+        : nextRoute === 'home'
+          ? anchor
+            ? `/#${anchor}`
+            : '/'
+          : anchor
+            ? `/${nextRoute}#${anchor}`
+            : `/${nextRoute}`;
+    window.history.pushState(null, '', targetUrl);
 
     if (anchor) {
       setTimeout(() => {
@@ -1098,6 +1126,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <AppContext.Provider
       value={{
         route,
+        isNotFound,
         navigate,
         demoModalOpen,
         demoModalDefaultInterest,

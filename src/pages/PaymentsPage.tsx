@@ -78,6 +78,36 @@ export const PaymentsPage: React.FC = () => {
   const [receiptId, setReceiptId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [gatewayLiveConfigured, setGatewayLiveConfigured] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/payments/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          status: {
+            cashfreeConfigured?: boolean;
+            payuConfigured?: boolean;
+            paypalConfigured?: boolean;
+          } | null
+        ) => {
+          if (!active || !status) return;
+          const provider = paymentGateway.provider;
+          const configured =
+            (provider === 'cashfree' && Boolean(status.cashfreeConfigured)) ||
+            (provider === 'payu' && Boolean(status.payuConfigured)) ||
+            (provider === 'paypal' && Boolean(status.paypalConfigured));
+          setGatewayLiveConfigured(configured);
+        }
+      )
+      .catch(() => {
+        if (active) setGatewayLiveConfigured(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [paymentGateway.provider]);
 
   const selectedItemLabel =
     purpose === 'product'
@@ -122,7 +152,7 @@ export const PaymentsPage: React.FC = () => {
         billingName: billingName.trim(),
         billingEmail: billingEmail.trim(),
         amount: summaryAmount,
-        status: method === 'transfer' ? 'Pending' : 'Paid',
+        status: 'Pending',
         reference: utrRef.trim() || undefined,
         currency: paymentGateway.currency,
         gateway: paymentGateway.provider,
@@ -160,16 +190,16 @@ export const PaymentsPage: React.FC = () => {
             </span>
             <div
               className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-[4px] border ${
-                paymentGateway.mode === 'live'
+                paymentGateway.mode === 'live' && gatewayLiveConfigured
                   ? 'bg-success/10 border-success/20 text-success'
                   : 'bg-warning/10 border-warning/30 text-warning'
               }`}
             >
               <Lock className="w-4 h-4 shrink-0" />
               <span>
-                {paymentGateway.mode === 'live'
-                  ? 'Encrypted Live Checkout'
-                  : 'Test / Sandbox Mode'}
+                {paymentGateway.mode === 'live' && gatewayLiveConfigured
+                  ? 'Gateway Keys Configured'
+                  : 'Preview / Sandbox Mode'}
               </span>
             </div>
           </div>
@@ -541,12 +571,14 @@ export const PaymentsPage: React.FC = () => {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                      <label htmlFor="pay-billing-name" className="block text-xs font-semibold text-light-primary mb-1.5">
                         Billing Name / Company
                       </label>
                       <input
+                        id="pay-billing-name"
                         required
                         type="text"
+                        autoComplete="name"
                         value={billingName}
                         onChange={(e) => setBillingName(e.target.value)}
                         placeholder="Company or full name"
@@ -554,12 +586,14 @@ export const PaymentsPage: React.FC = () => {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                      <label htmlFor="pay-billing-email" className="block text-xs font-semibold text-light-primary mb-1.5">
                         Receipt Email
                       </label>
                       <input
+                        id="pay-billing-email"
                         required
                         type="email"
+                        autoComplete="email"
                         value={billingEmail}
                         onChange={(e) => setBillingEmail(e.target.value)}
                         placeholder="accounts@company.com"
@@ -568,10 +602,11 @@ export const PaymentsPage: React.FC = () => {
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                    <label htmlFor="pay-billing-gst" className="block text-xs font-semibold text-light-primary mb-1.5">
                       GST / Tax ID (Optional)
                     </label>
                     <input
+                      id="pay-billing-gst"
                       type="text"
                       value={billingGst}
                       onChange={(e) => setBillingGst(e.target.value)}
@@ -630,6 +665,8 @@ export const PaymentsPage: React.FC = () => {
                   <div className="space-y-2 pt-2 border-t border-light-outline-variant/40">
                     <div className="flex gap-2">
                       <input
+                        id="pay-promo"
+                        aria-label="Promo or quote code"
                         type="text"
                         value={promo}
                         onChange={(e) => setPromo(e.target.value)}

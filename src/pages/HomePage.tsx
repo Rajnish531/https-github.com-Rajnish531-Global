@@ -222,6 +222,7 @@ export const HomePage: React.FC = () => {
   const [enqService, setEnqService] = useState(SELECTABLE_SERVICES[0]);
   const [enqChannel, setEnqChannel] = useState<ContactChannel>('Email');
   const [enqMessage, setEnqMessage] = useState('');
+  const [enqConsent, setEnqConsent] = useState(false);
   const [enqHoneypot, setEnqHoneypot] = useState('');
   const [enqError, setEnqError] = useState<string | null>(null);
   const [enqSubmitting, setEnqSubmitting] = useState(false);
@@ -244,6 +245,7 @@ export const HomePage: React.FC = () => {
 
   const handleEnquirySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (enqSubmitting) return;
     setEnqError(null);
 
     if (enqHoneypot.trim()) {
@@ -258,25 +260,36 @@ export const HomePage: React.FC = () => {
       setEnqError('Please enter your full name.');
       return;
     }
-    if (!cleanEmail && !cleanPhone) {
-      setEnqError('Please provide an email address or WhatsApp number.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setEnqError('Please provide a valid email address.');
+      return;
+    }
+    if (cleanPhone.replace(/\D/g, '').length < 7) {
+      setEnqError('Please provide a valid phone or WhatsApp number.');
       return;
     }
     if (cleanMsg.length > 0 && cleanMsg.length < 10) {
       setEnqError('Please share at least 10 characters about your project requirements.');
       return;
     }
+    if (!enqConsent) {
+      setEnqError('Please agree to the Privacy Policy before submitting your enquiry.');
+      return;
+    }
 
     setEnqSubmitting(true);
-    let referenceId: string | null = null;
     try {
       const resp = await fetch('/api/enquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: cleanName,
-          contact: cleanEmail || cleanPhone,
+          company: enqCompany.trim() || undefined,
+          contact: cleanEmail,
+          email: cleanEmail,
+          phone: cleanPhone,
           service: enqService,
+          channel: enqChannel,
           message:
             cleanMsg ||
             `Enquiry for ${enqService} via ${enqChannel}${enqCompany ? ` (${enqCompany})` : ''}.`,
@@ -284,32 +297,42 @@ export const HomePage: React.FC = () => {
           website: enqHoneypot,
         }),
       });
-      if (resp.ok) {
-        const data = (await resp.json()) as { referenceId?: string };
-        referenceId = data.referenceId || null;
+      const payload = (await resp.json().catch(() => ({}))) as {
+        referenceId?: string;
+        error?: string;
+      };
+      if (!resp.ok) {
+        setEnqError(
+          payload.error ||
+            'Unable to save your enquiry right now. Please try again or reach us directly via email.'
+        );
+        return;
       }
+
+      addEnquiry({
+        contact: cleanName,
+        company: enqCompany.trim() || undefined,
+        email: cleanEmail,
+        phone: cleanPhone,
+        interest: enqService,
+        channel: enqChannel,
+        details: cleanMsg || undefined,
+      });
+      setEnqRefId(payload.referenceId || null);
+      setEnqSubmitted(true);
+      setEnqName('');
+      setEnqCompany('');
+      setEnqEmail('');
+      setEnqPhone('');
+      setEnqMessage('');
+      setEnqConsent(false);
     } catch {
-      // Static hosting fallback: still record enquiry in Admin Panel locally
+      setEnqError(
+        'Could not reach the server to save your enquiry. Please check your connection and try again.'
+      );
     } finally {
       setEnqSubmitting(false);
     }
-
-    addEnquiry({
-      contact: cleanName,
-      company: enqCompany.trim() || undefined,
-      email: cleanEmail,
-      phone: cleanPhone,
-      interest: enqService,
-      channel: enqChannel,
-      details: cleanMsg || undefined,
-    });
-    setEnqRefId(referenceId);
-    setEnqSubmitted(true);
-    setEnqName('');
-    setEnqCompany('');
-    setEnqEmail('');
-    setEnqPhone('');
-    setEnqMessage('');
   };
 
   return (
@@ -1353,16 +1376,38 @@ export const HomePage: React.FC = () => {
                     <Mail className="w-4 h-4 text-light-secondary mt-0.5 shrink-0" />
                     <div>
                       <div className="text-xs font-semibold text-light-primary">Email</div>
-                      <div className="text-xs text-light-on-surface-variant">{settings.email}</div>
+                      {settings.email && !(settings.email.startsWith('[') && settings.email.endsWith(']')) ? (
+                        <a
+                          href={`mailto:${settings.email.trim()}`}
+                          className="text-xs text-light-secondary underline underline-offset-2 hover:text-light-primary transition-colors"
+                        >
+                          {settings.email}
+                        </a>
+                      ) : (
+                        <div className="text-xs text-light-on-surface-variant">{settings.email}</div>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
                     <MessageCircle className="w-4 h-4 text-light-secondary mt-0.5 shrink-0" />
                     <div>
                       <div className="text-xs font-semibold text-light-primary">WhatsApp</div>
-                      <div className="text-xs text-light-on-surface-variant">
-                        {settings.whatsapp}
-                      </div>
+                      {settings.whatsapp &&
+                      !(settings.whatsapp.startsWith('[') && settings.whatsapp.endsWith(']')) &&
+                      settings.whatsapp.replace(/\D/g, '').length >= 7 ? (
+                        <a
+                          href={`https://wa.me/${settings.whatsapp.replace(/\D/g, '')}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs text-light-secondary underline underline-offset-2 hover:text-light-primary transition-colors"
+                        >
+                          {settings.whatsapp}
+                        </a>
+                      ) : (
+                        <div className="text-xs text-light-on-surface-variant">
+                          {settings.whatsapp}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
@@ -1371,9 +1416,20 @@ export const HomePage: React.FC = () => {
                       <div className="text-xs font-semibold text-light-primary">
                         Online Video Call
                       </div>
-                      <div className="text-xs text-light-on-surface-variant">
-                        {settings.videoCallLink}
-                      </div>
+                      {settings.videoCallLink && /^https?:\/\//i.test(settings.videoCallLink.trim()) ? (
+                        <a
+                          href={settings.videoCallLink.trim()}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs text-light-secondary underline underline-offset-2 hover:text-light-primary transition-colors break-all"
+                        >
+                          {settings.videoCallLink}
+                        </a>
+                      ) : (
+                        <div className="text-xs text-light-on-surface-variant">
+                          {settings.videoCallLink}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
@@ -1440,12 +1496,14 @@ export const HomePage: React.FC = () => {
                     )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                        <label htmlFor="home-enq-name" className="block text-xs font-semibold text-light-primary mb-1.5">
                           Full Name
                         </label>
                         <input
+                          id="home-enq-name"
                           required
                           type="text"
+                          autoComplete="name"
                           value={enqName}
                           onChange={(e) => setEnqName(e.target.value)}
                           placeholder="Your name"
@@ -1453,11 +1511,13 @@ export const HomePage: React.FC = () => {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                        <label htmlFor="home-enq-company" className="block text-xs font-semibold text-light-primary mb-1.5">
                           Company / Organization
                         </label>
                         <input
+                          id="home-enq-company"
                           type="text"
+                          autoComplete="organization"
                           value={enqCompany}
                           onChange={(e) => setEnqCompany(e.target.value)}
                           placeholder="Optional"
@@ -1468,12 +1528,14 @@ export const HomePage: React.FC = () => {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                        <label htmlFor="home-enq-email" className="block text-xs font-semibold text-light-primary mb-1.5">
                           Email Address
                         </label>
                         <input
+                          id="home-enq-email"
                           required
                           type="email"
+                          autoComplete="email"
                           value={enqEmail}
                           onChange={(e) => setEnqEmail(e.target.value)}
                           placeholder="you@company.com"
@@ -1481,12 +1543,14 @@ export const HomePage: React.FC = () => {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                        <label htmlFor="home-enq-phone" className="block text-xs font-semibold text-light-primary mb-1.5">
                           Phone / WhatsApp
                         </label>
                         <input
+                          id="home-enq-phone"
                           required
                           type="tel"
+                          autoComplete="tel"
                           value={enqPhone}
                           onChange={(e) => setEnqPhone(e.target.value)}
                           placeholder="+91 ..."
@@ -1496,10 +1560,11 @@ export const HomePage: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                      <label htmlFor="home-enq-service" className="block text-xs font-semibold text-light-primary mb-1.5">
                         Service or Software Interest
                       </label>
                       <select
+                        id="home-enq-service"
                         value={enqService}
                         onChange={(e) => setEnqService(e.target.value)}
                         className="w-full rounded-[4px] text-sm bg-white"
@@ -1535,10 +1600,11 @@ export const HomePage: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                      <label htmlFor="home-enq-message" className="block text-xs font-semibold text-light-primary mb-1.5">
                         Project Details
                       </label>
                       <textarea
+                        id="home-enq-message"
                         rows={3}
                         value={enqMessage}
                         onChange={(e) => setEnqMessage(e.target.value)}
@@ -1546,6 +1612,29 @@ export const HomePage: React.FC = () => {
                         className="w-full rounded-[4px] text-sm bg-white resize-none"
                       />
                     </div>
+
+                    <label className="flex items-start gap-2.5 text-xs text-light-on-surface-variant cursor-pointer">
+                      <input
+                        id="home-enq-consent"
+                        type="checkbox"
+                        checked={enqConsent}
+                        onChange={(e) => setEnqConsent(e.target.checked)}
+                        required
+                        className="mt-0.5 shrink-0"
+                      />
+                      <span>
+                        I agree that Global Infosoft may use these details solely to respond to my
+                        enquiry under the{' '}
+                        <button
+                          type="button"
+                          onClick={() => navigate('contact', 'privacy')}
+                          className="underline text-light-secondary hover:text-light-primary cursor-pointer"
+                        >
+                          Privacy Policy
+                        </button>
+                        .
+                      </span>
+                    </label>
 
                     <button
                       type="submit"

@@ -38,9 +38,9 @@ import {
 } from './data/techSupportData';
 
 const AppRouter: React.FC = () => {
-  const { route, pages, isAdminAuthenticated, navigate } = useApp();
+  const { route, isNotFound, pages, isAdminAuthenticated, navigate } = useApp();
 
-  if (route === 'admin') {
+  if (route === 'admin' && !isNotFound) {
     return (
       <>
         <SeoHead />
@@ -50,10 +50,50 @@ const AppRouter: React.FC = () => {
   }
 
   const pageMeta = Array.isArray(pages) ? pages.find((p) => p.id === route) : undefined;
-  const isUnpublishedDraft = Boolean(!isAdminAuthenticated && pageMeta && pageMeta.published === false);
+  const isUnpublishedDraft = Boolean(
+    !isNotFound && !isAdminAuthenticated && pageMeta && pageMeta.published === false
+  );
 
   let activePage: React.ReactNode;
-  if (isUnpublishedDraft) {
+  if (isNotFound) {
+    activePage = (
+      <section className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-24 text-center space-y-4">
+        <p className="text-xs font-bold uppercase tracking-wider text-light-secondary">
+          Error 404
+        </p>
+        <h1 className="font-headline font-semibold text-3xl sm:text-4xl text-light-primary">
+          Page Not Found
+        </h1>
+        <p className="text-sm sm:text-base text-light-on-surface-variant max-w-xl mx-auto leading-relaxed">
+          The page you are looking for does not exist or may have moved. Explore our software
+          services or return to the homepage.
+        </p>
+        <div className="pt-3 flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => navigate('home')}
+            className="px-5 py-2.5 bg-light-primary text-white text-xs font-bold rounded-[4px] hover:bg-light-primary-container cursor-pointer"
+          >
+            Back to Homepage
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('services')}
+            className="px-5 py-2.5 border border-light-outline-variant bg-white text-light-primary text-xs font-semibold rounded-[4px] hover:bg-light-surface-container-low cursor-pointer"
+          >
+            View Services
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('contact')}
+            className="px-5 py-2.5 border border-light-outline-variant bg-white text-light-primary text-xs font-semibold rounded-[4px] hover:bg-light-surface-container-low cursor-pointer"
+          >
+            Contact Us
+          </button>
+        </div>
+      </section>
+    );
+  } else if (isUnpublishedDraft) {
     activePage = (
       <section className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-24 text-center space-y-4">
         <p className="text-xs font-bold uppercase tracking-wider text-light-secondary">

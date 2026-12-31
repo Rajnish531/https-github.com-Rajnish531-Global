@@ -55,7 +55,17 @@ export const BlogPage: React.FC = () => {
     const canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     const prevCanonical = canonicalEl?.getAttribute('href') || '';
     const articleSlug = activeArticle.slug || activeArticle.id;
-    const articleUrl = `https://www.globalinfosofts.com/#/blog#${articleSlug}`;
+    const articleUrl = `https://www.globalinfosofts.com/blog#${articleSlug}`;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (window.location.hash.includes('#/blog#')) {
+          window.history.replaceState(null, '', '/blog');
+        }
+        setActiveArticle(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
 
     document.title = activeArticle.metaTitle || `${activeArticle.title} – Global Infosoft`;
     if (descEl && (activeArticle.metaDescription || activeArticle.excerpt)) {
@@ -99,6 +109,7 @@ export const BlogPage: React.FC = () => {
     document.head.appendChild(ldScript);
 
     return () => {
+      window.removeEventListener('keydown', onKeyDown);
       document.title = prevTitle;
       if (descEl) descEl.setAttribute('content', prevDesc);
       if (canonicalEl && prevCanonical) canonicalEl.setAttribute('href', prevCanonical);
@@ -345,9 +356,14 @@ export const BlogPage: React.FC = () => {
                   onSubmit={handleSubscribe}
                   className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto"
                 >
+                  <label htmlFor="blog-newsletter-email" className="sr-only">
+                    Email address for newsletter
+                  </label>
                   <input
+                    id="blog-newsletter-email"
                     required
                     type="email"
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Enter your work email"

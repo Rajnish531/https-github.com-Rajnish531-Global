@@ -57,7 +57,20 @@ export default {
     }
 
     if (env.ASSETS) {
-      return env.ASSETS.fetch(request);
+      const assetResponse = await env.ASSETS.fetch(request);
+      const contentType = assetResponse.headers.get('content-type') || '';
+      if (contentType.toLowerCase().includes('text/html')) {
+        const headers = new Headers(assetResponse.headers);
+        headers.set('X-Content-Type-Options', 'nosniff');
+        headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+        return new Response(assetResponse.body, {
+          status: assetResponse.status,
+          statusText: assetResponse.statusText,
+          headers,
+        });
+      }
+      return assetResponse;
     }
     return new Response('Static assets binding (ASSETS) is not configured.', { status: 500 });
   },

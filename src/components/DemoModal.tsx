@@ -10,6 +10,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { IMAGES } from '../data/siteData';
 import type { ContactChannel } from '../types';
+import { isValidEmailAddress, isValidPhoneNumber } from '../utils/contactLinks';
 
 const INTEREST_OPTIONS = [
   'HRM & Payroll Management Software',
@@ -52,14 +53,30 @@ export const DemoModal: React.FC = () => {
   const [interest, setInterest] = useState(demoModalDefaultInterest);
   const [channel, setChannel] = useState<ContactChannel>('WhatsApp');
   const [notes, setNotes] = useState('');
+  const [honeypot, setHoneypot] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [refId, setRefId] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
     if (demoModalOpen) {
       setInterest(demoModalDefaultInterest);
       setSubmitted(false);
+      setError(null);
+      setRefId(null);
     }
   }, [demoModalOpen, demoModalDefaultInterest]);
+
+  useEffect(() => {
+    if (!demoModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeDemoModal();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [demoModalOpen, closeDemoModal]);
 
   if (!demoModalOpen) return null;
 
@@ -73,23 +90,93 @@ export const DemoModal: React.FC = () => {
   const whatsappDigits = settings.whatsapp.replace(/[^\d]/g, '');
   const phoneDigits = settings.phone.replace(/[^\d+]/g, '');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    addEnquiry({
-      contact: name.trim(),
-      company: company.trim() || undefined,
-      email: email.trim(),
-      phone: phone.trim(),
-      interest,
-      channel,
-      details: notes.trim() || undefined,
-    });
-    setSubmitted(true);
-    setName('');
-    setCompany('');
-    setEmail('');
-    setPhone('');
-    setNotes('');
+    if (submitting) return;
+    setError(null);
+    if (honeypot.trim()) {
+      setError('Submission rejected.');
+      return;
+    }
+    const cleanName = name.trim();
+    const cleanEmail = email.trim();
+    const cleanPhone = phone.trim();
+    const cleanNotes = notes.trim();
+    if (cleanName.length < 2) {
+      setError('Please enter your full name.');
+      return;
+    }
+    if (!isValidEmailAddress(cleanEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    if (!isValidPhoneNumber(cleanPhone)) {
+      setError('Please enter a valid phone or WhatsApp number.');
+      return;
+    }
+    if (cleanNotes.length > 0 && cleanNotes.length < 10) {
+      setError('Please share at least 10 characters about your requirement.');
+      return;
+    }
+    if (!consent) {
+      setError('Please agree to the Privacy Policy before submitting.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const resp = await fetch('/api/enquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: cleanName,
+          company: company.trim() || undefined,
+          contact: cleanEmail,
+          email: cleanEmail,
+          phone: cleanPhone,
+          service: interest,
+          channel,
+          message:
+            cleanNotes ||
+            `Instant contact request for ${interest} via ${channel}${company.trim() ? ` (${company.trim()})` : ''}.`,
+          sourcePage: 'instant-contact-modal',
+          website: honeypot,
+        }),
+      });
+      const payload = (await resp.json().catch(() => ({}))) as {
+        referenceId?: string;
+        error?: string;
+      };
+      if (!resp.ok) {
+        setError(
+          payload.error ||
+            'Unable to send your request right now. Please try again or use a direct contact channel above.'
+        );
+        return;
+      }
+
+      addEnquiry({
+        contact: cleanName,
+        company: company.trim() || undefined,
+        email: cleanEmail,
+        phone: cleanPhone,
+        interest,
+        channel,
+        details: cleanNotes || undefined,
+      });
+      setRefId(payload.referenceId || null);
+      setSubmitted(true);
+      setName('');
+      setCompany('');
+      setEmail('');
+      setPhone('');
+      setNotes('');
+      setConsent(false);
+    } catch {
+      setError('Could not reach the server to save your request. Please try again shortly.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleQuickChannel = (ch: ContactChannel) => {
@@ -260,10 +347,15 @@ export const DemoModal: React.FC = () => {
               <h3 className="text-xl font-bold text-light-primary">
                 Instant Contact Request Sent
               </h3>
+              {refId && (
+                <p className="font-mono text-xs font-semibold text-light-secondary">
+                  Reference ID: {refId}
+                </p>
+              )}
               <p className="text-sm text-light-on-surface-variant max-w-sm mx-auto leading-relaxed">
                 Your enquiry for{' '}
                 <span className="font-semibold text-light-primary">{interest}</span> via{' '}
-                <span className="font-semibold text-light-primary">{channel}</span> has been logged
+                <span className="font-semibold text-light-primary">{channel}</span> has been saved
                 so our team can respond quickly.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-3">
@@ -288,6 +380,26 @@ export const DemoModal: React.FC = () => {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
+              <div aria-hidden="true" className="hidden">
+                <label htmlFor="instant-contact-website">Website</label>
+                <input
+                  id="instant-contact-website"
+                  name="website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
+                />
+              </div>
+              {error && (
+                <div
+                  role="alert"
+                  className="px-3.5 py-2.5 rounded-[4px] bg-light-error-container text-light-on-error-container text-xs font-semibold"
+                >
+                  {error}
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label
@@ -421,6 +533,32 @@ export const DemoModal: React.FC = () => {
                 />
               </div>
 
+              <label className="flex items-start gap-2.5 text-xs text-light-on-surface-variant cursor-pointer">
+                <input
+                  id="instant-contact-consent"
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                  required
+                  className="mt-0.5 shrink-0"
+                />
+                <span>
+                  I agree that Global Infosoft may use these details solely to respond to my
+                  request under our{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeDemoModal();
+                      navigate('contact', 'privacy');
+                    }}
+                    className="underline text-light-secondary hover:text-light-primary cursor-pointer"
+                  >
+                    Privacy Policy
+                  </button>
+                  .
+                </span>
+              </label>
+
               <div className="pt-1 flex items-center justify-end gap-3">
                 <button
                   type="button"
@@ -431,9 +569,10 @@ export const DemoModal: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 bg-light-primary text-white text-sm font-semibold rounded-[4px] hover:bg-light-primary-container transition-colors cursor-pointer"
+                  disabled={submitting}
+                  className="px-6 py-2.5 bg-light-primary text-white text-sm font-semibold rounded-[4px] hover:bg-light-primary-container transition-colors cursor-pointer disabled:opacity-60"
                 >
-                  Get Instant Contact
+                  {submitting ? 'Sending...' : 'Get Instant Contact'}
                 </button>
               </div>
             </form>

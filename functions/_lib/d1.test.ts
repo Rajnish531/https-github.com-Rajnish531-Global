@@ -173,6 +173,14 @@ describe('Cloudflare D1 migrations', () => {
 
     const pages = raw.prepare('SELECT COUNT(*) as cnt FROM page_visibility').get() as { cnt: number };
     assert.equal(pages.cnt, 9);
+
+    const indexes = raw
+      .prepare(`SELECT name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%'`)
+      .all() as Array<{ name: string }>;
+    assert.ok(indexes.length >= 10, `Expected D1 indexes to be created, found ${indexes.length}`);
+
+    const fks = raw.prepare('PRAGMA foreign_key_list(admin_sessions)').all() as Array<{ table: string }>;
+    assert.ok(fks.some((fk) => fk.table === 'admin_users'), 'Expected admin_sessions FK to admin_users');
     raw.close();
   });
 
@@ -232,6 +240,7 @@ describe('Global Infosoft Cloudflare Worker + D1 end-to-end', () => {
     assert.equal(health.status, 200);
     const hBody = await health.json() as Record<string, unknown>;
     assert.equal(hBody.ok, true);
+    assert.equal(hBody.runtime, 'cloudflare-edge');
     assert.equal(hBody.databaseProvider, 'cloudflare-d1');
     assert.equal(hBody.databaseConfigured, true);
     assert.equal(hBody.databaseStatus, 'connected');
@@ -375,20 +384,54 @@ describe('Global Infosoft Cloudflare Worker + D1 end-to-end', () => {
     const editorMeAfter = await call(env, '/api/admin/auth/me', { cookie: editorCookie });
     assert.equal(editorMeAfter.status, 401);
 
+    // Public enquiries reject honeypot & invalid payloads before writing to D1
+    const spamRes = await call(env, '/api/enquiries', {
+      method: 'POST',
+      body: {
+        name: 'Bot',
+        email: 'bot@example.com',
+        message: 'Spam payload with hidden honeypot field.',
+        website: 'https://spam.example.com',
+      },
+    });
+    assert.equal(spamRes.status, 400);
+
+    const invalidEnqRes = await call(env, '/api/enquiries', {
+      method: 'POST',
+      body: {
+        name: 'A',
+        email: 'not-an-email',
+        message: 'short',
+      },
+    });
+    assert.equal(invalidEnqRes.status, 422);
+
     // Public enquiries & support tickets sync to both app_cms_state and relational D1 tables
     const enqRes = await call(env, '/api/enquiries', {
       method: 'POST',
       body: {
         name: 'Jane Doe',
         contact: 'jane@example.com',
+        email: 'jane@example.com',
+        phone: '+91-9876543210',
         service: 'Web Development',
-        channel: 'Email',
+        channel: 'WhatsApp',
         message: 'Looking for a custom enterprise web application.',
       },
     });
     assert.equal(enqRes.status, 201);
-    const enqCount = raw.prepare('SELECT COUNT(*) as cnt FROM enquiries').get() as { cnt: number };
-    assert.equal(enqCount.cnt, 1);
+    const enqPayload = await enqRes.json() as { ok: boolean; referenceId: string };
+    assert.equal(enqPayload.ok, true);
+    assert.match(enqPayload.referenceId, /^GI-\d{4}-\d{4}$/);
+
+    const enqRow = raw
+      .prepare('SELECT email, phone, channel, status FROM enquiries WHERE id = ?')
+      .get(enqPayload.referenceId) as { email: string; phone: string; channel: string; status: string } | undefined;
+    assert.ok(enqRow, 'Expected enquiry row in relational D1 enquiries table');
+    assert.equal(enqRow.email, 'jane@example.com');
+    assert.equal(enqRow.phone, '+91-9876543210');
+    assert.equal(enqRow.channel, 'WhatsApp');
+    assert.equal(enqRow.status, 'New');
 
     const tktRes = await call(env, '/api/tickets', {
       method: 'POST',

@@ -23,20 +23,20 @@ const BASE_URL = 'https://www.globalinfosofts.com/';
 const SOFTWARE_HREFLANG_ALTERNATES: { hreflang: string; href: string }[] = [
   { hreflang: 'x-default', href: BASE_URL },
   { hreflang: 'en-IN', href: BASE_URL },
-  { hreflang: 'en-US', href: `${BASE_URL}#/software-development-for-usa` },
-  { hreflang: 'en-CA', href: `${BASE_URL}#/software-development-for-canada` },
-  { hreflang: 'en-GB', href: `${BASE_URL}#/software-development-for-uk` },
-  { hreflang: 'en-AE', href: `${BASE_URL}#/software-development-for-uae` },
+  { hreflang: 'en-US', href: `${BASE_URL}software-development-for-usa` },
+  { hreflang: 'en-CA', href: `${BASE_URL}software-development-for-canada` },
+  { hreflang: 'en-GB', href: `${BASE_URL}software-development-for-uk` },
+  { hreflang: 'en-AE', href: `${BASE_URL}software-development-for-uae` },
 ];
 
 const SUPPORT_HREFLANG_ALTERNATES: { hreflang: string; href: string }[] = [
-  { hreflang: 'x-default', href: `${BASE_URL}#/tech-support` },
-  { hreflang: 'en-IN', href: `${BASE_URL}#/tech-support` },
-  { hreflang: 'en-US', href: `${BASE_URL}#/tech-support/usa` },
-  { hreflang: 'en-CA', href: `${BASE_URL}#/tech-support/canada` },
-  { hreflang: 'en-AU', href: `${BASE_URL}#/tech-support/australia` },
-  { hreflang: 'en-GB', href: `${BASE_URL}#/tech-support/uk` },
-  { hreflang: 'en-AE', href: `${BASE_URL}#/tech-support/uae` },
+  { hreflang: 'x-default', href: `${BASE_URL}tech-support` },
+  { hreflang: 'en-IN', href: `${BASE_URL}tech-support` },
+  { hreflang: 'en-US', href: `${BASE_URL}tech-support/usa` },
+  { hreflang: 'en-CA', href: `${BASE_URL}tech-support/canada` },
+  { hreflang: 'en-AU', href: `${BASE_URL}tech-support/australia` },
+  { hreflang: 'en-GB', href: `${BASE_URL}tech-support/uk` },
+  { hreflang: 'en-AE', href: `${BASE_URL}tech-support/uae` },
 ];
 
 function setMeta(attr: 'name' | 'property', key: string, content: string): void {
@@ -92,9 +92,20 @@ function setDynamicJsonLd(payload: Record<string, unknown> | null): void {
 }
 
 export const SeoHead: React.FC = () => {
-  const { route, seo, pageOverrides } = useApp();
+  const { route, isNotFound, seo, pageOverrides } = useApp();
 
   useEffect(() => {
+    if (isNotFound) {
+      document.title = 'Page Not Found | Global Infosoft';
+      setMeta('name', 'description', 'The requested page could not be found on Global Infosoft.');
+      setMeta('name', 'robots', 'noindex, nofollow');
+      setMeta('property', 'og:title', 'Page Not Found | Global Infosoft');
+      setMeta('name', 'twitter:title', 'Page Not Found | Global Infosoft');
+      setHreflangLinks(null);
+      setDynamicJsonLd(null);
+      return;
+    }
+
     const pageMeta = PAGE_SEO_MAP[route];
     const override = pageOverrides[route];
     const title =
@@ -119,9 +130,9 @@ export const SeoHead: React.FC = () => {
       setMeta('name', 'twitter:site', seo.twitterHandle.trim());
     }
 
-    // Consolidate /#/support onto canonical /#/tech-support to avoid duplicate indexing
+    // Consolidate /support onto canonical /tech-support to avoid duplicate indexing
     const routeSlug = route === 'support' ? 'tech-support' : override?.slug?.trim() || route;
-    const canonicalUrl = route === 'home' ? BASE_URL : `${BASE_URL}#/${routeSlug}`;
+    const canonicalUrl = route === 'home' ? BASE_URL : `${BASE_URL}${routeSlug}`;
     setMeta('property', 'og:url', canonicalUrl);
     setMeta('name', 'twitter:url', canonicalUrl);
     setCanonical(canonicalUrl);
@@ -153,7 +164,7 @@ export const SeoHead: React.FC = () => {
             '@type': 'BreadcrumbList',
             itemListElement: [
               { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
-              { '@type': 'ListItem', position: 2, name: 'Remote Technical Support', item: `${BASE_URL}#/tech-support` },
+              { '@type': 'ListItem', position: 2, name: 'Remote Technical Support', item: `${BASE_URL}tech-support` },
             ],
           },
           {
@@ -161,7 +172,7 @@ export const SeoHead: React.FC = () => {
             name: 'Remote Technical Support & Computer Help',
             serviceType: 'Independent Remote Technical Support Services',
             description: PAGE_SEO_MAP['tech-support'].description,
-            url: `${BASE_URL}#/tech-support`,
+            url: `${BASE_URL}tech-support`,
             provider: { '@id': `${BASE_URL}#organization` },
             areaServed: ['India', 'United States', 'Canada', 'Australia', 'United Kingdom', 'United Arab Emirates'],
           },
@@ -187,7 +198,7 @@ export const SeoHead: React.FC = () => {
             '@type': 'BreadcrumbList',
             itemListElement: [
               { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
-              { '@type': 'ListItem', position: 2, name: 'Remote Technical Support', item: `${BASE_URL}#/tech-support` },
+              { '@type': 'ListItem', position: 2, name: 'Remote Technical Support', item: `${BASE_URL}tech-support` },
               { '@type': 'ListItem', position: 3, name: reg.countryLabel, item: canonicalUrl },
             ],
           },
@@ -259,7 +270,7 @@ export const SeoHead: React.FC = () => {
             '@type': 'BreadcrumbList',
             itemListElement: [
               { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
-              { '@type': 'ListItem', position: 2, name: 'Services', item: `${BASE_URL}#/services` },
+              { '@type': 'ListItem', position: 2, name: 'Services', item: `${BASE_URL}services` },
               { '@type': 'ListItem', position: 3, name: svc.name, item: canonicalUrl },
             ],
           },
@@ -301,7 +312,7 @@ export const SeoHead: React.FC = () => {
         { '@type': 'ListItem', position: 2, name: title.split('–')[0].trim(), item: canonicalUrl },
       ],
     });
-  }, [route, seo, pageOverrides]);
+  }, [route, isNotFound, seo, pageOverrides]);
 
   return null;
 };

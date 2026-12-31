@@ -4,9 +4,13 @@ import { IMAGES } from '../data/siteData';
 import type { PageRoute } from '../types';
 import { BrandWatermark } from './BrandWatermark';
 import { SafeImage } from './SafeImage';
+import { getMailtoHref, getTelHref, getWhatsAppHref } from '../utils/contactLinks';
 
 export const Footer: React.FC = () => {
   const { navigate, settings } = useApp();
+  const phoneHref = getTelHref(settings.phone);
+  const emailHref = getMailtoHref(settings.email);
+  const whatsappHref = getWhatsAppHref(settings.whatsapp);
 
   const go = (target: PageRoute, anchor?: string) => (e: React.MouseEvent) => {
     e.preventDefault();
@@ -262,19 +266,42 @@ export const Footer: React.FC = () => {
                 <span className="block text-[11px] uppercase tracking-wider text-light-on-primary-container/50">
                   Phone
                 </span>
-                <span>{settings.phone}</span>
+                {phoneHref ? (
+                  <a href={phoneHref} className="hover:text-white underline-offset-2 hover:underline transition-colors">
+                    {settings.phone}
+                  </a>
+                ) : (
+                  <span>{settings.phone}</span>
+                )}
               </li>
               <li>
                 <span className="block text-[11px] uppercase tracking-wider text-light-on-primary-container/50">
                   Email
                 </span>
-                <span>{settings.email}</span>
+                {emailHref ? (
+                  <a href={emailHref} className="hover:text-white underline-offset-2 hover:underline transition-colors">
+                    {settings.email}
+                  </a>
+                ) : (
+                  <span>{settings.email}</span>
+                )}
               </li>
               <li>
                 <span className="block text-[11px] uppercase tracking-wider text-light-on-primary-container/50">
                   WhatsApp
                 </span>
-                <span>{settings.whatsapp}</span>
+                {whatsappHref ? (
+                  <a
+                    href={whatsappHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-white underline-offset-2 hover:underline transition-colors"
+                  >
+                    {settings.whatsapp}
+                  </a>
+                ) : (
+                  <span>{settings.whatsapp}</span>
+                )}
               </li>
               <li className="pt-1">
                 <a

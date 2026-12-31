@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { IMAGES, NAV_LINKS } from '../data/siteData';
@@ -8,6 +8,15 @@ import { SafeImage } from './SafeImage';
 export const Header: React.FC = () => {
   const { route, navigate, openDemoModal } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
 
   const handleNavClick = (target: PageRoute, e: React.MouseEvent) => {
     e.preventDefault();
@@ -31,7 +40,7 @@ export const Header: React.FC = () => {
     <header className="sticky top-0 z-50 h-20 bg-white/95 backdrop-blur border-b border-light-outline-variant/60">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-4">
         <a
-          href="#/"
+          href="/"
           onClick={(e) => handleNavClick('home', e)}
           className="flex items-center gap-3 shrink-0 group focus:outline-none"
         >
@@ -61,7 +70,7 @@ export const Header: React.FC = () => {
             return (
               <a
                 key={link.route}
-                href={link.route === 'home' ? '#/' : `#/${link.route}`}
+                href={link.route === 'home' ? '/' : `/${link.route}`}
                 onClick={(e) => handleNavClick(link.route, e)}
                 className={`py-1 transition-colors whitespace-nowrap ${
                   isActive
@@ -87,6 +96,8 @@ export const Header: React.FC = () => {
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-nav-menu"
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             className="xl:hidden inline-flex items-center justify-center w-10 h-10 rounded-[4px] border border-light-outline-variant text-light-primary hover:bg-light-surface-container-low transition-colors cursor-pointer"
           >
@@ -96,14 +107,17 @@ export const Header: React.FC = () => {
       </div>
 
       {mobileOpen && (
-        <div className="xl:hidden absolute left-0 right-0 top-20 bg-white border-b border-light-outline-variant shadow-lg px-4 sm:px-6 py-5 space-y-2 z-50">
+        <div
+          id="mobile-nav-menu"
+          className="xl:hidden absolute left-0 right-0 top-20 bg-white border-b border-light-outline-variant shadow-lg px-4 sm:px-6 py-5 space-y-2 z-50"
+        >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             {NAV_LINKS.map((link) => {
               const isActive = route === link.route;
               return (
                 <a
                   key={link.route}
-                  href={link.route === 'home' ? '#/' : `#/${link.route}`}
+                  href={link.route === 'home' ? '/' : `/${link.route}`}
                   onClick={(e) => handleNavClick(link.route, e)}
                   className={`px-3 py-2.5 rounded-[4px] text-sm font-semibold transition-colors ${
                     isActive
@@ -116,7 +130,7 @@ export const Header: React.FC = () => {
               );
             })}
             <a
-              href="#/payments"
+              href="/payments"
               onClick={(e) => handleNavClick('payments', e)}
               className={`px-3 py-2.5 rounded-[4px] text-sm font-semibold transition-colors ${
                 route === 'payments'

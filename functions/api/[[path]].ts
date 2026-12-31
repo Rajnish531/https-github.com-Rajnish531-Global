@@ -256,7 +256,9 @@ async function routeApi(context: CfContext): Promise<Response> {
     if (cleanStr(body.website, 100)) return jsonError(400, 'Submission rejected.');
 
     const name = cleanStr(body.name, 120);
-    const contact = cleanStr(body.contact || body.email, 160);
+    const rawEmail = cleanStr(body.email, 160);
+    const rawPhone = cleanStr(body.phone, 40);
+    const contact = cleanStr(body.contact || rawEmail || rawPhone, 160);
     const company = cleanStr(body.company, 120);
     const service = cleanStr(body.service || 'General Enquiry', 120);
     const channel: ContactChannel = VALID_CHANNELS.has(String(body.channel || ''))
@@ -266,9 +268,16 @@ async function routeApi(context: CfContext): Promise<Response> {
     const sourcePage = cleanStr(body.sourcePage, 160);
 
     if (name.length < 2) return jsonError(422, 'Please enter your full name.');
-    const looksEmail = isValidEmail(contact);
-    const looksPhone = /[0-9]{7,}/.test(contact.replace(/[\s()+-]/g, ''));
-    if (!looksEmail && !looksPhone) {
+    const resolvedEmail = isValidEmail(rawEmail)
+      ? rawEmail
+      : isValidEmail(contact)
+        ? contact
+        : '';
+    const phoneCandidate = rawPhone || (resolvedEmail ? '' : contact);
+    const resolvedPhone = /[0-9]{7,}/.test(phoneCandidate.replace(/[\s()+-]/g, ''))
+      ? phoneCandidate
+      : '';
+    if (!resolvedEmail && !resolvedPhone) {
       return jsonError(422, 'Please enter a valid email address or WhatsApp phone number.');
     }
     if (message.length < 10) {
@@ -280,8 +289,8 @@ async function routeApi(context: CfContext): Promise<Response> {
       id: referenceId,
       contact: name,
       company: company || undefined,
-      email: looksEmail ? contact : undefined,
-      phone: looksEmail ? undefined : contact,
+      email: resolvedEmail || undefined,
+      phone: resolvedPhone || undefined,
       interest: service,
       channel,
       status: 'New',
@@ -292,7 +301,7 @@ async function routeApi(context: CfContext): Promise<Response> {
     const committed = await commitCmsMutation(
       env,
       'enquiries',
-      { email: looksEmail ? contact : 'public-visitor', name },
+      { email: resolvedEmail || 'public-visitor', name },
       { targetId: referenceId, summary: `New enquiry from ${name} (${service}).` },
       (draft) => {
         draft.enquiries.unshift(entry);

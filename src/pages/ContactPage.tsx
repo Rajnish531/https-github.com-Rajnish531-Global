@@ -11,6 +11,14 @@ import {
 import { useApp } from '../context/AppContext';
 import { SELECTABLE_SERVICES } from '../data/siteData';
 import type { ContactChannel } from '../types';
+import {
+  getMailtoHref,
+  getTelHref,
+  getVideoCallHref,
+  getWhatsAppHref,
+  isValidEmailAddress,
+  isValidPhoneNumber,
+} from '../utils/contactLinks';
 
 export const ContactPage: React.FC = () => {
   const { settings, addEnquiry, pageOverrides } = useApp();
@@ -23,6 +31,7 @@ export const ContactPage: React.FC = () => {
   const [service, setService] = useState(SELECTABLE_SERVICES[0]);
   const [channel, setChannel] = useState<ContactChannel>('Email');
   const [details, setDetails] = useState('');
+  const [consent, setConsent] = useState(false);
   const [honeypot, setHoneypot] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,27 +40,48 @@ export const ContactPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
     if (honeypot.trim()) {
       setError('Submission rejected.');
       return;
     }
+    const cleanName = name.trim();
+    const cleanEmail = email.trim();
+    const cleanPhone = phone.trim();
     const cleanMsg = details.trim();
+    if (cleanName.length < 2) {
+      setError('Please enter your full name.');
+      return;
+    }
+    if (!isValidEmailAddress(cleanEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    if (!isValidPhoneNumber(cleanPhone)) {
+      setError('Please enter a valid phone or WhatsApp number.');
+      return;
+    }
     if (cleanMsg.length > 0 && cleanMsg.length < 10) {
       setError('Please share at least 10 characters about your project.');
       return;
     }
+    if (!consent) {
+      setError('Please agree to the Privacy Policy before submitting your enquiry.');
+      return;
+    }
 
     setSubmitting(true);
-    let serverRef: string | null = null;
     try {
       const resp = await fetch('/api/enquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: name.trim(),
+          name: cleanName,
           company: company.trim() || undefined,
-          contact: email.trim() || phone.trim(),
+          contact: cleanEmail,
+          email: cleanEmail,
+          phone: cleanPhone,
           service,
           channel,
           message:
@@ -61,33 +91,51 @@ export const ContactPage: React.FC = () => {
           website: honeypot,
         }),
       });
-      if (resp.ok) {
-        const data = (await resp.json()) as { referenceId?: string };
-        serverRef = data.referenceId || null;
+      const payload = (await resp.json().catch(() => ({}))) as {
+        referenceId?: string;
+        error?: string;
+      };
+      if (!resp.ok) {
+        setError(
+          payload.error ||
+            'Unable to save your enquiry right now. Please try again or reach us directly via email.'
+        );
+        return;
       }
+
+      addEnquiry({
+        contact: cleanName,
+        company: company.trim() || undefined,
+        email: cleanEmail,
+        phone: cleanPhone,
+        interest: service,
+        channel,
+        details: cleanMsg || undefined,
+      });
+      setRefId(payload.referenceId || null);
+      setSubmitted(true);
+      setName('');
+      setCompany('');
+      setEmail('');
+      setPhone('');
+      setDetails('');
+      setConsent(false);
     } catch {
-      // Static hosting fallback: still record enquiry in Admin Panel locally
+      setError(
+        'Could not reach the server to save your enquiry. Please check your connection and try again.'
+      );
     } finally {
       setSubmitting(false);
     }
-
-    addEnquiry({
-      contact: name.trim(),
-      company: company.trim() || undefined,
-      email: email.trim(),
-      phone: phone.trim(),
-      interest: service,
-      channel,
-      details: cleanMsg || undefined,
-    });
-    setRefId(serverRef);
-    setSubmitted(true);
-    setName('');
-    setCompany('');
-    setEmail('');
-    setPhone('');
-    setDetails('');
   };
+
+  const whatsappHref = getWhatsAppHref(
+    settings.whatsapp,
+    `Hello Global Infosoft, I have an enquiry regarding ${service}.`
+  );
+  const videoCallHref = getVideoCallHref(settings.videoCallLink);
+  const mailtoHref = getMailtoHref(settings.email, `Project Enquiry: ${service}`);
+  const telHref = getTelHref(settings.phone);
 
   return (
     <div>
@@ -174,12 +222,14 @@ export const ContactPage: React.FC = () => {
                   )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                      <label htmlFor="contact-name" className="block text-xs font-semibold text-light-primary mb-1.5">
                         Full Name
                       </label>
                       <input
+                        id="contact-name"
                         required
                         type="text"
+                        autoComplete="name"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="Your full name"
@@ -187,11 +237,13 @@ export const ContactPage: React.FC = () => {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                      <label htmlFor="contact-company" className="block text-xs font-semibold text-light-primary mb-1.5">
                         Company Name
                       </label>
                       <input
+                        id="contact-company"
                         type="text"
+                        autoComplete="organization"
                         value={company}
                         onChange={(e) => setCompany(e.target.value)}
                         placeholder="Optional"
@@ -202,12 +254,14 @@ export const ContactPage: React.FC = () => {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                      <label htmlFor="contact-email" className="block text-xs font-semibold text-light-primary mb-1.5">
                         Email Address
                       </label>
                       <input
+                        id="contact-email"
                         required
                         type="email"
+                        autoComplete="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@company.com"
@@ -215,12 +269,14 @@ export const ContactPage: React.FC = () => {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                      <label htmlFor="contact-phone" className="block text-xs font-semibold text-light-primary mb-1.5">
                         Phone / WhatsApp
                       </label>
                       <input
+                        id="contact-phone"
                         required
                         type="tel"
+                        autoComplete="tel"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="+91 ..."
@@ -230,10 +286,11 @@ export const ContactPage: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                    <label htmlFor="contact-service" className="block text-xs font-semibold text-light-primary mb-1.5">
                       Service or Product Interest
                     </label>
                     <select
+                      id="contact-service"
                       value={service}
                       onChange={(e) => setService(e.target.value)}
                       className="w-full rounded-[4px] text-sm bg-white"
@@ -266,10 +323,11 @@ export const ContactPage: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-light-primary mb-1.5">
+                    <label htmlFor="contact-details" className="block text-xs font-semibold text-light-primary mb-1.5">
                       Requirement Summary
                     </label>
                     <textarea
+                      id="contact-details"
                       rows={4}
                       value={details}
                       onChange={(e) => setDetails(e.target.value)}
@@ -277,6 +335,25 @@ export const ContactPage: React.FC = () => {
                       className="w-full rounded-[4px] text-sm bg-white resize-none"
                     />
                   </div>
+
+                  <label className="flex items-start gap-2.5 text-xs text-light-on-surface-variant cursor-pointer">
+                    <input
+                      id="contact-consent"
+                      type="checkbox"
+                      checked={consent}
+                      onChange={(e) => setConsent(e.target.checked)}
+                      required
+                      className="mt-0.5 shrink-0"
+                    />
+                    <span>
+                      I agree that Global Infosoft may use these details solely to respond to my
+                      enquiry in accordance with the{' '}
+                      <a href="#privacy" className="underline text-light-secondary hover:text-light-primary">
+                        Privacy Policy
+                      </a>
+                      .
+                    </span>
+                  </label>
 
                   <button
                     type="submit"
@@ -301,27 +378,58 @@ export const ContactPage: React.FC = () => {
                   <MessageCircle className="w-4 h-4 text-dark-secondary mt-0.5 shrink-0" />
                   <div>
                     <div className="text-xs font-bold text-white">WhatsApp</div>
-                    <div className="text-xs text-light-on-primary-container/85">
-                      {settings.whatsapp}
-                    </div>
+                    {whatsappHref ? (
+                      <a
+                        href={whatsappHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-light-on-primary-container/90 underline underline-offset-2 hover:text-white transition-colors"
+                      >
+                        {settings.whatsapp}
+                      </a>
+                    ) : (
+                      <div className="text-xs text-light-on-primary-container/85">
+                        {settings.whatsapp}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
                   <Video className="w-4 h-4 text-dark-secondary mt-0.5 shrink-0" />
                   <div>
                     <div className="text-xs font-bold text-white">Online Video Call</div>
-                    <div className="text-xs text-light-on-primary-container/85">
-                      {settings.videoCallLink}
-                    </div>
+                    {videoCallHref ? (
+                      <a
+                        href={videoCallHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-light-on-primary-container/90 underline underline-offset-2 hover:text-white transition-colors break-all"
+                      >
+                        {settings.videoCallLink}
+                      </a>
+                    ) : (
+                      <div className="text-xs text-light-on-primary-container/85">
+                        {settings.videoCallLink}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
                   <Mail className="w-4 h-4 text-dark-secondary mt-0.5 shrink-0" />
                   <div>
                     <div className="text-xs font-bold text-white">Email</div>
-                    <div className="text-xs text-light-on-primary-container/85">
-                      {settings.email}
-                    </div>
+                    {mailtoHref ? (
+                      <a
+                        href={mailtoHref}
+                        className="text-xs text-light-on-primary-container/90 underline underline-offset-2 hover:text-white transition-colors"
+                      >
+                        {settings.email}
+                      </a>
+                    ) : (
+                      <div className="text-xs text-light-on-primary-container/85">
+                        {settings.email}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -343,7 +451,16 @@ export const ContactPage: React.FC = () => {
                   <Phone className="w-4 h-4 text-light-secondary mt-0.5 shrink-0" />
                   <div>
                     <div className="text-xs font-semibold text-light-primary">Phone</div>
-                    <div className="text-xs text-light-on-surface-variant">{settings.phone}</div>
+                    {telHref ? (
+                      <a
+                        href={telHref}
+                        className="text-xs text-light-secondary underline underline-offset-2 hover:text-light-primary transition-colors"
+                      >
+                        {settings.phone}
+                      </a>
+                    ) : (
+                      <div className="text-xs text-light-on-surface-variant">{settings.phone}</div>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
